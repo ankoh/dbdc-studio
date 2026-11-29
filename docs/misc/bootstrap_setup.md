@@ -48,23 +48,24 @@ DashQL; the names are those of the workflows.
       secrets.
 - [ ] CORS policy of the bucket, so the web app can read the release manifests:
 
-```json
-[
-    {
-        "AllowedOrigins": ["https://dbdc.studio", "https://stable.dbdc.studio", "https://dev.dbdc.studio"],
-        "AllowedMethods": ["GET", "HEAD"],
-        "AllowedHeaders": ["*"],
-        "MaxAgeSeconds": 3600
-    }
-]
+`dbdc-studio-get` (as `dashql-get`) allows GET and HEAD from the sites, the dev server and the loopback origins of the
+native host:
+
 ```
+https://dbdc.studio  https://stable.dbdc.studio  https://dev.dbdc.studio  https://get.dbdc.studio
+https://dbdc-studio.pages.dev  http://localhost:9003  http://127.0.0.1:9003
+https://127.0.0.1:43170  https://127.0.0.1:43171
+```
+
+`dbdc-studio-data` (behind `data.dbdc.studio`, as `dashql-data`) allows the same origins with `data.dbdc.studio`
+instead of `get.dbdc.studio`, the request header `Range`, exposes `Content-Range`, `Content-Length`, `Accept-Ranges`
+and `ETag`, and caches the preflight for an hour.
 
 ## Apple
 
 - [ ] Nothing new for the Developer ID and notarization: the DashQL team, the same secrets.
-- [ ] A new minisign update key pair, its public key in `packages/dbdc-studio-native/src/updates.rs`, see
-      `build_signing.md`. Until it is in place, the packages are built and signed, but have no update feed and the
-      desktop release fails with "the macOS package has no feed".
+- [x] A new minisign update key pair (key id 375F42A21C8A6906), its public key in
+      `packages/dbdc-studio-native/src/updates.rs`, see `build_signing.md`.
 
 ## The first run
 
