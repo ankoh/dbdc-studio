@@ -24,15 +24,12 @@ use tauri_plugin_updater::{Update, UpdaterExt};
 /// Where the feeds are
 pub const FEED_BASE: &str = "https://get.dbdc.studio";
 
-/// The public minisign key of the updates, `macos_update_signing.pub` of `sign_update generate` (signing/main.rs).
-///
-/// PLACEHOLDER: no key pair exists yet, so the updates are disabled. To enable them, once:
-///
-/// 1. `MACOS_UPDATE_SIGNING_SECRET=<a new password> bazel run //packages/dbdc-studio-native:sign_update -- generate <dir>`
-/// 2. Store the content of `<dir>/macos_update_signing.key` as the secret `MACOS_UPDATE_SIGNING_KEY` of CI and the
-///    password as `MACOS_UPDATE_SIGNING_SECRET`, and keep both safe: an installed app accepts only updates of this key.
-/// 3. Replace `None` below with `Some("<the content of macos_update_signing.pub>")`.
-pub const MACOS_UPDATE_SIGNING_PUBLIC_KEY: Option<&str> = None;
+/// The public minisign key of the updates, `macos_update_signing.pub` of `sign_update generate` (signing/main.rs),
+/// beside the secrets `MACOS_UPDATE_SIGNING_KEY` and `MACOS_UPDATE_SIGNING_SECRET` of CI (key id 375F42A21C8A6906). An
+/// installed app accepts only updates signed with this key, see docs/misc/build_signing.md. None disables the updates
+pub const MACOS_UPDATE_SIGNING_PUBLIC_KEY: Option<&str> = Some(
+    "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDM3NUY0MkEyMUM4QTY5MDYKUldRR2FZb2Nva0pmTitKK1lSc1F5WDlPL0NSNE8zcFRsNFB4d0lNRXN0L2JNZGdtbGg2WWZQemQK",
+);
 
 /// How often the page hears of a download in progress
 const PROGRESS_INTERVAL: Duration = Duration::from_millis(100);
