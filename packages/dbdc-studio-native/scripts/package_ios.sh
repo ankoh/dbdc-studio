@@ -129,6 +129,11 @@ xcrun actool "${STAGE}/Assets.xcassets" --compile "${APP}" --platform iphoneos \
 # The keys that Xcode writes about the SDK and itself
 SDK_VERSION="$(xcrun --sdk iphoneos --show-sdk-version)"
 SDK_BUILD="$(xcrun --sdk iphoneos --show-sdk-build-version)"
+# An SDK below the deployment target builds, but App Store Connect warns (ITMS-90725) and later refuses it
+if [[ "${SDK_VERSION%%.*}" -lt "${MINIMUM_OS%%.*}" ]]; then
+    echo "the iOS SDK ${SDK_VERSION} is older than the deployment target ${MINIMUM_OS}: select Xcode ${MINIMUM_OS%%.*} or newer" >&2
+    exit 1
+fi
 XCODE_VERSION="$(xcodebuild -version | awk '/^Xcode/ { print $2 }')"
 XCODE_BUILD="$(xcodebuild -version | awk '/^Build version/ { print $3 }')"
 # 27.1 is 2710, 26.0.1 is 2601

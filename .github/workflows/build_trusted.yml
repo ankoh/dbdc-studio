@@ -208,7 +208,9 @@ jobs:
         # Until the iOS build is green: a failure doesn't fail the build and hold back the publish of the pages and the
         # desktop release. testflight of publish.yml fails without the .ipa, so it stays visible
         continue-on-error: true
-        runs-on: macos-26
+        # Xcode 27 and the iOS 27 SDK: macos-26 ships up to Xcode 26.6, and App Store Connect wants the iOS 27 SDK
+        # (ITMS-90725), which also matches the deployment target of 27.0
+        runs-on: xcode-27
         needs: [version]
         env:
             DBDC_STUDIO_GIT_DESCRIBE: ${{ needs.version.outputs.describe }}
