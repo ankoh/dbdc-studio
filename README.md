@@ -13,7 +13,7 @@ Everything builds with Bazel, see [docs/agents/build_bazel_targets.md](docs/agen
 
 ```bash
 pnpm install                                  # after changing package.json
-pnpm dev                                      # http://localhost:9003
+pnpm dev                                      # http://localhost:9103
 bazel test //...                              # all tests, the browser tests included
 bazel run //packages/dbdc-studio-native:run   # the macOS app
 ```

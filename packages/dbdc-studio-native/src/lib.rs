@@ -30,7 +30,7 @@ pub const MAIN_WINDOW: &str = "main";
 
 /// The origin of the Vite server of `pnpm dev`, allowed to call the host only in development builds
 #[cfg(feature = "dev_origin")]
-pub const DEV_ORIGIN: &str = "http://localhost:9003";
+pub const DEV_ORIGIN: &str = "http://localhost:9103";
 
 /// The WebKit data store of the smoke test, emptied before each of its launches. The launches of the user keep the
 /// default store
@@ -373,7 +373,7 @@ mod tests {
         assert!(parse(&[]).unwrap().renderer.is_none());
         assert_eq!(parse(&["--smoke-reloads=3"]).unwrap().smoke_reloads, 3);
         assert!(parse(&["--smoke-reloads=x"]).is_err());
-        assert_eq!(parse(&["--dev-server=http://localhost:9003"]).is_ok(), cfg!(feature = "dev_origin"));
+        assert_eq!(parse(&["--dev-server=http://localhost:9103"]).is_ok(), cfg!(feature = "dev_origin"));
     }
 
     #[test]

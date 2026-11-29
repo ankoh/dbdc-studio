@@ -222,7 +222,8 @@ export default vite.defineConfig(({ mode }) => {
             ],
         },
         server: {
-            port: 9003,
+            // Not 9002 or 9003 of DashQL (the app and dashql.org), so that both dev servers run side by side
+            port: 9103,
             strictPort: true,
             hmr: true,
             cors: true,

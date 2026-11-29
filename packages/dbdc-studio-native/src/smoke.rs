@@ -190,7 +190,7 @@ mod tests {
             ("/checks/core-check", json!("failed")),
             ("/checks/hyperdb-check", json!("pending")),
             ("/crossOriginIsolated", json!(false)),
-            ("/origin", json!("http://localhost:9003")),
+            ("/origin", json!("http://localhost:9103")),
         ] {
             let mut report = ready();
             *report.pointer_mut(pointer).unwrap() = value;

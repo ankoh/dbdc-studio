@@ -54,7 +54,7 @@ native host:
 
 ```
 https://dbdc.studio  https://stable.dbdc.studio  https://dev.dbdc.studio  https://get.dbdc.studio
-https://dbdc-studio.pages.dev  http://localhost:9003  http://127.0.0.1:9003
+https://dbdc-studio.pages.dev  http://localhost:9103  http://127.0.0.1:9103
 https://127.0.0.1:43170  https://127.0.0.1:43171
 ```
 

@@ -221,7 +221,7 @@ vite_bin.vite_binary(
     visibility = ["//visibility:private"],
 )
 
-# The dev server on http://localhost:9003: `pnpm dev`, which runs it under ibazel in an output base of its own
+# The dev server on http://localhost:9103: `pnpm dev`, which runs it under ibazel in an output base of its own
 js_run_devserver(
     name = "dev",
     args = [

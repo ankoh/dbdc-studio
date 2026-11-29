@@ -8,7 +8,7 @@ which Bazel reads (`npm_translate_lock` in `MODULE.bazel`).
 bazel build //...                                        # everything; the macOS targets are skipped on Linux
 bazel test //... --test_tag_filters=-chromium,-firefox,-webkit   # the tests without a browser
 bazel test //packages/dbdc-studio-app:all                # the app, browser tests included
-pnpm dev                                                 # the dev server on http://localhost:9003 under ibazel
+pnpm dev                                                 # the dev server on http://localhost:9103 under ibazel
 ```
 
 ## Targets

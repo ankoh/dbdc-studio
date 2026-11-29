@@ -118,7 +118,7 @@ sh_binary(
     args = [
         "$(rootpath :app_dev)",
         "$(rootpath //packages/dbdc-studio-app:native_bundle)",
-        "--dev-server=http://localhost:9003",
+        "--dev-server=http://localhost:9103",
     ],
     data = [
         ":app_dev",

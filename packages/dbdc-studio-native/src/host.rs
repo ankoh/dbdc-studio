@@ -134,7 +134,7 @@ mod tests {
         assert_eq!(origin("https://127.0.0.1:43170"), crate::server::origin());
         assert_ne!(origin("https://localhost:43170/"), crate::server::origin());
         assert_ne!(origin("http://127.0.0.1:43170/"), crate::server::origin());
-        assert_eq!(origin("http://localhost:9003/"), "http://localhost:9003");
+        assert_eq!(origin("http://localhost:9103/"), "http://localhost:9103");
         assert_eq!(origin("about:blank"), "null");
     }
 
