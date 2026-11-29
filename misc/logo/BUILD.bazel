@@ -1,15 +1,195 @@
-# The placeholder icon of DBDC Studio, made by generate_icon.py
+# The icons of DBDC Studio: the macOS app, iOS and TestFlight, and the favicons of the web app. See README.md.
 
-# The icon of the macOS bundle, scripts/package_macos.sh of the native host
-filegroup(
-    name = "icon_icns_source",
-    srcs = ["app_icon.icns"],
-    visibility = ["//packages/dbdc-studio-native:__pkg__"],
-)
+load("@aspect_rules_js//js:defs.bzl", "js_binary", "js_run_binary", "js_test")
+load("@rules_shell//shell:sh_test.bzl", "sh_test")
+load("//bazel:eslint.bzl", "eslint_test")
 
-# The window icon of the native host, `bundle.icon` of packages/dbdc-studio-native/tauri.conf.json
+_MACOS_ONLY = ["@platforms//os:macos"]
+
+_CHROMIUM = [
+    "@playwright_chromium//:chromium",
+    "@playwright_chromium//:runtime",
+]
+
+# The window icon of the native host and its Dock icon of `bazel run`, `bundle.icon` of
+# packages/dbdc-studio-native/tauri.conf.json, read by the macros of tauri
 filegroup(
     name = "icon_png_source",
-    srcs = ["icon_512x512.png"],
+    srcs = ["app_icons_mac.iconset/icon_512x512.png"],
     visibility = ["//packages/dbdc-studio-native:__pkg__"],
 )
+
+# The pinned Chromium of the browser tests rasterizes, not a designer's installed SVG renderer or fonts
+js_binary(
+    name = "generate_icons",
+    data = ["//:node_modules/playwright-core"] + _CHROMIUM,
+    entry_point = "generate_icons.mjs",
+    env = {"DBDC_STUDIO_BROWSER_EXECUTABLE": "$(rootpath @playwright_chromium//:chromium)"},
+    no_copy_to_bin = _CHROMIUM,
+)
+
+# The .icns of the macOS bundle, DBDC Studio and DBDC Studio Dev. scripts/package_macos.sh of the native host takes
+# the one of the channel of the version.
+[
+    js_run_binary(
+        name = "app_icon_icns" + suffix,
+        srcs = glob(["app_icons_mac%s.iconset/*.png" % suffix]),
+        outs = ["app_icons_mac%s.icns" % suffix],
+        args = [
+            "icns",
+            "%s/app_icons_mac%s.icns" % (package_name(), suffix),
+        ] + ["$(rootpath %s)" % png for png in glob(["app_icons_mac%s.iconset/*.png" % suffix])],
+        tool = ":generate_icons",
+        visibility = ["//packages/dbdc-studio-native:__pkg__"],
+    )
+    for suffix in [
+        "",
+        "_dev",
+    ]
+]
+
+# The asset catalogs of iOS, one 1024px RGB PNG each: bazel-bin/misc/logo/ios{,_dev}.xcassets
+[
+    js_run_binary(
+        name = "app_icon_ios_catalog" + suffix,
+        srcs = ["app_icons_ios%s.svg" % suffix],
+        args = [
+            "ios",
+            "$(rootpath app_icons_ios%s.svg)" % suffix,
+            "%s/ios%s.xcassets" % (package_name(), suffix),
+        ],
+        out_dirs = ["ios%s.xcassets" % suffix],
+        tool = ":generate_icons",
+        visibility = ["//packages/dbdc-studio-native:__pkg__"],
+    )
+    for suffix in [
+        "",
+        "_dev",
+    ]
+]
+
+# The icon of the TestFlight upload, the same PNG as the catalog: bazel-bin/misc/logo/testflight_icon{,_dev}.png
+[
+    genrule(
+        name = "app_icon_testflight" + suffix,
+        srcs = [":app_icon_ios_catalog" + suffix],
+        outs = ["testflight_icon%s.png" % suffix],
+        cmd = 'cp "$(location :app_icon_ios_catalog%s)/AppIcon.appiconset/icon-1024.png" "$@"' % suffix,
+        visibility = ["//packages/dbdc-studio-native:__pkg__"],
+    )
+    for suffix in [
+        "",
+        "_dev",
+    ]
+]
+
+# The catalogs compiled by actool for the simulator: Assets.car, the PNGs and icons.plist, the keys that a launcher
+# merges into the Info.plist of the app
+[
+    genrule(
+        name = "app_icon_ios_sim" + suffix,
+        srcs = [
+            ":app_icon_ios_catalog" + suffix,
+            "compile_ios_icons.sh",
+        ],
+        outs = ["app_icon_ios_sim%s.tar" % suffix],
+        cmd = '/bin/bash "$(location compile_ios_icons.sh)" "$(location :app_icon_ios_catalog%s)" "$@"' % suffix,
+        target_compatible_with = _MACOS_ONLY,
+        visibility = ["//packages/dbdc-studio-native:__pkg__"],
+    )
+    for suffix in [
+        "",
+        "_dev",
+    ]
+]
+
+# favicon.svg, favicon.ico and apple-touch-icon.png of the web app, see //packages/dbdc-studio-app:favicons
+js_run_binary(
+    name = "favicons",
+    srcs = [
+        "app_icons_ios.svg",
+        "favicon.svg",
+    ],
+    args = [
+        "favicons",
+        "$(rootpath favicon.svg)",
+        "$(rootpath app_icons_ios.svg)",
+        "%s/favicons" % package_name(),
+    ],
+    out_dirs = ["favicons"],
+    tool = ":generate_icons",
+    visibility = ["//packages/dbdc-studio-app:__pkg__"],
+)
+
+# The generated icons on every OS: the images and types of the .icns, the opaque full-bleed PNGs of iOS with the glyph
+# of the macOS artwork, the TestFlight PNGs, and the favicons
+js_test(
+    name = "app_icons_test",
+    size = "small",
+    args = [
+        "$(rootpath :app_icon_icns)",
+        "$(rootpath :app_icon_icns_dev)",
+        "$(rootpath :app_icon_ios_catalog)",
+        "$(rootpath :app_icon_ios_catalog_dev)",
+        "$(rootpath :app_icon_testflight)",
+        "$(rootpath :app_icon_testflight_dev)",
+        "$(rootpath :favicons)",
+        "$(rootpath app_icons_mac.svg)",
+        "$(rootpath app_icons_mac_dev.svg)",
+        "$(rootpath app_icons_ios.svg)",
+        "$(rootpath app_icons_ios_dev.svg)",
+        "$(rootpath favicon.svg)",
+    ],
+    data = [
+        ":app_icon_icns",
+        ":app_icon_icns_dev",
+        ":app_icon_ios_catalog",
+        ":app_icon_ios_catalog_dev",
+        ":app_icon_testflight",
+        ":app_icon_testflight_dev",
+        ":favicons",
+        "app_icons_ios.svg",
+        "app_icons_ios_dev.svg",
+        "app_icons_mac.svg",
+        "app_icons_mac_dev.svg",
+        "favicon.svg",
+        "//:node_modules/playwright-core",
+    ] + _CHROMIUM,
+    entry_point = "app_icons_test.mjs",
+    env = {"DBDC_STUDIO_BROWSER_EXECUTABLE": "$(rootpath @playwright_chromium//:chromium)"},
+    no_copy_to_bin = _CHROMIUM,
+)
+
+# macOS reads both .icns: iconutil unpacks every size of the Retina and the regular displays
+sh_test(
+    name = "app_icon_icns_test",
+    size = "small",
+    srcs = ["app_icon_icns_test.sh"],
+    args = [
+        "$(rootpath :app_icon_icns)",
+        "$(rootpath :app_icon_icns_dev)",
+    ],
+    data = [
+        ":app_icon_icns",
+        ":app_icon_icns_dev",
+    ],
+    target_compatible_with = _MACOS_ONLY,
+)
+
+# actool compiles both catalogs for iPhone and iPad, and the keys merge into an Info.plist
+sh_test(
+    name = "app_icon_ios_sim_test",
+    size = "small",
+    srcs = ["app_icon_ios_sim_test.sh"],
+    args = [
+        "$(rootpath :app_icon_ios_sim)",
+        "$(rootpath :app_icon_ios_sim_dev)",
+    ],
+    data = [
+        ":app_icon_ios_sim",
+        ":app_icon_ios_sim_dev",
+    ],
+    target_compatible_with = _MACOS_ONLY,
+)
+
+eslint_test()

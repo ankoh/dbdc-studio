@@ -26,6 +26,9 @@ pnpm dev                                                 # the dev server on htt
 | `//packages/dbdc-studio-native:run` | The native host with the native bundle |
 | `//packages/dbdc-studio-native:run_dev` | The native host on the dev server of `pnpm dev` |
 | `//packages/dbdc-studio-native:mac_package` | The universal macOS package in `dist/native/`, signed and notarized with `CSC_NAME` and `APPLE_API_*`, see `docs/misc/build_signing.md` |
+| `//misc/logo:app_icon_icns`, `:app_icon_icns_dev` | The `.icns` of DBDC Studio and DBDC Studio Dev, see `misc/logo/README.md` |
+| `//misc/logo:app_icon_testflight`, `:app_icon_testflight_dev`, `:app_icon_ios_sim`, `:app_icon_ios_sim_dev` | The icons of iOS: the PNGs of TestFlight and the catalogs compiled for the simulator (macOS only) |
+| `//misc/logo:favicons` | `favicon.svg`, `favicon.ico` and `apple-touch-icon.png` of the app |
 | `//tools/pack:pack` | The release tool: `publish` uploads the macOS package and the update manifests to get.dbdc.studio, `vacuum` removes expired releases, `coverage-badge` renders the coverage badge |
 | `//bazel:eslint_fix` | ESLint with `--fix` on the workspace |
 

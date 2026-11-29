@@ -42,6 +42,15 @@ copy_to_bin(
     ]),
 )
 
+# favicon.svg, favicon.ico and apple-touch-icon.png of //misc/logo at static/favicons, entrypoints/index.html links them
+# with ../static/favicons like the sources. Vite fingerprints them into static/assets.
+copy_to_directory(
+    name = "favicons",
+    srcs = ["//misc/logo:favicons"],
+    out = "static/favicons",
+    replace_prefixes = {"misc/logo/favicons": ""},
+)
+
 typescript_bin.tsc_binary(
     name = "_tsc_bin",
     visibility = ["//visibility:private"],
@@ -67,6 +76,7 @@ ts_project(
 )
 
 _VITE_DEPS = [
+    ":favicons",
     ":srcs",
     ":vite_config",
     "//:node_modules/@akohn/dashql",

@@ -15,8 +15,7 @@
   "bundle": {
     "active": false,
     "icon": [
-      "../../misc/logo/icon_512x512.png",
-      "../../misc/logo/app_icon.icns"
+      "../../misc/logo/app_icons_mac.iconset/icon_512x512.png"
     ]
   }
 }

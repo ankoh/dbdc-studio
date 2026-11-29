@@ -5,7 +5,7 @@
 #
 # - DBDC Studio.app: the binary of both architectures (lipo in BUILD.bazel), the Info.plist with the version
 #   (DBDCStudioVersion, src/system.rs), the renderer and the icon. A version of the channel dev is DBDC Studio Dev.app
-#   instead (src/edition.rs): the bundle `studio.dbdc.dev`, an app of its own beside DBDC Studio.
+#   instead (src/edition.rs): the bundle `studio.dbdc.dev` with the DEV icon, an app of its own beside DBDC Studio.
 # - Signed with the Developer ID of CSC_NAME and notarized with APPLE_API_KEY (the path of the .p8), APPLE_API_KEY_ID
 #   and APPLE_API_ISSUER. Without CSC_NAME it is signed ad hoc and not notarized.
 # - DBDC-Studio-<version>-universal.dmg to download, .zip, and .app.tar.gz for the updater of the native host.
@@ -15,10 +15,12 @@ set -euo pipefail
 
 RUNFILES_ROOT="${RUNFILES_DIR:-$0.runfiles}"
 WORKSPACE_ROOT="${RUNFILES_ROOT}/_main"
-USAGE="usage: package_macos.sh <universal app> <rlocation of version.env> <sign_update>"
+USAGE="usage: package_macos.sh <universal app> <rlocation of version.env> <sign_update> <icon> <icon of dev>"
 APP_BINARY="${1:?${USAGE}}"
 VERSION_ENV="${RUNFILES_ROOT}/${2:?${USAGE}}"
 SIGN_UPDATE="${3:?${USAGE}}"
+ICON_MAIN="${4:?${USAGE}}"
+ICON_DEV="${5:?${USAGE}}"
 # The entry of the feed, FEED_TARGET of src/updates.rs
 FEED_TARGET="darwin-universal"
 # The prefix of the artifacts, ARTIFACT_PREFIX of tools/pack/src/release.rs
@@ -44,9 +46,11 @@ fi
 if [[ "${CHANNEL}" == "dev" ]]; then
     APP_NAME="DBDC Studio Dev"
     BUNDLE_ID="studio.dbdc.dev"
+    ICON="${ICON_DEV}"
 else
     APP_NAME="DBDC Studio"
     BUNDLE_ID="studio.dbdc"
+    ICON="${ICON_MAIN}"
 fi
 NAME="${ARTIFACT_PREFIX}-${VERSION}-universal"
 
@@ -57,7 +61,7 @@ mkdir -p "${APP}/Contents/MacOS" "${APP}/Contents/Resources"
 cp "${APP_BINARY}" "${APP}/Contents/MacOS/${EXECUTABLE}"
 # The runfiles are symlinks, the bundle holds the files
 cp -RL "${WORKSPACE_ROOT}/packages/dbdc-studio-app/native_deploy" "${APP}/Contents/Resources/renderer"
-cp "${WORKSPACE_ROOT}/misc/logo/app_icon.icns" "${APP}/Contents/Resources/icon.icns"
+cp "${ICON}" "${APP}/Contents/Resources/icon.icns"
 cp "${WORKSPACE_ROOT}/NOTICE" "${APP}/Contents/Resources/NOTICE"
 chmod -R u+w "${APP}"
 chmod 755 "${APP}/Contents/MacOS/${EXECUTABLE}"

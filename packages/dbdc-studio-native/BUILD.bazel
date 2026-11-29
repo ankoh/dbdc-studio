@@ -21,7 +21,6 @@ _MACOS_ONLY = ["@platforms//os:macos"]
 # The configuration that tauri's macros read, the window icon included
 _TAURI_CONFIG = [
     "tauri.conf.json",
-    "//misc/logo:icon_icns_source",
     "//misc/logo:icon_png_source",
 ] + glob(["frontend_stub/**"])
 
@@ -220,12 +219,15 @@ sh_binary(
         "$(location :app_universal)",
         "$(rlocationpath @dbdc_studio_version//:version.env)",
         "$(location :sign_update)",
+        "$(rootpath //misc/logo:app_icon_icns)",
+        "$(rootpath //misc/logo:app_icon_icns_dev)",
     ],
     data = [
         ":app_universal",
         ":sign_update",
         "//:NOTICE",
-        "//misc/logo:icon_icns_source",
+        "//misc/logo:app_icon_icns",
+        "//misc/logo:app_icon_icns_dev",
         "//packages/dbdc-studio-app:native_bundle",
         "@dbdc_studio_version//:version.env",
     ],
