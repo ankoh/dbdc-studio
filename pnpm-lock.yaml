@@ -167,11 +167,11 @@ importers:
   .:
     devDependencies:
       '@akohn/dashql':
-        specifier: 0.0.20-latest.930.ge61d3edb4
-        version: 0.0.20-latest.930.ge61d3edb4(hyperdb-wasm@0.0.27502-dev.wasm.g45eb2f3d)
+        specifier: 0.0.20-latest.1023.g5d2357e5d
+        version: 0.0.20-latest.1023.g5d2357e5d(hyperdb-wasm@0.0.27502-dev.wasm.g45eb2f3d)
       '@akohn/dashql-react':
-        specifier: 0.0.20-latest.930.ge61d3edb4
-        version: 0.0.20-latest.930.ge61d3edb4(@akohn/dashql@0.0.20-latest.930.ge61d3edb4(hyperdb-wasm@0.0.27502-dev.wasm.g45eb2f3d))(@types/react@19.3.3)(apache-arrow@21.2.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        specifier: 0.0.20-latest.1023.g5d2357e5d
+        version: 0.0.20-latest.1023.g5d2357e5d(@akohn/dashql@0.0.20-latest.1023.g5d2357e5d(hyperdb-wasm@0.0.27502-dev.wasm.g45eb2f3d))(@types/react@19.3.3)(apache-arrow@21.2.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@bazel/ibazel':
         specifier: ^0.28.0
         version: 0.28.0
@@ -235,10 +235,10 @@ importers:
 
 packages:
 
-  '@akohn/dashql-react@0.0.20-latest.930.ge61d3edb4':
-    resolution: {integrity: sha512-DaaJyUCXPPbdI8i1xTeSxsXL+kx+caI+V2Kev+knhx0DvRn1z+TezeIGMQcXMuECXYkBCBecIv/Y7VafiTJ6aw==}
+  '@akohn/dashql-react@0.0.20-latest.1023.g5d2357e5d':
+    resolution: {integrity: sha512-D1SXzQH/wTMfYTUy3tNpMLeoITF9ym+/0SdJ6y6QkfpIiRb7bTbqJ/RozTtQxfFxj+HgrPK+SxQ67MX1zAiBOg==}
     peerDependencies:
-      '@akohn/dashql': 0.0.20-latest.930.ge61d3edb4
+      '@akohn/dashql': 0.0.20-latest.1023.g5d2357e5d
       apache-arrow: ^21.2.0
       react: ^19.3.1
       react-dom: ^19.3.1
@@ -256,8 +256,8 @@ packages:
       vega-lite:
         optional: true
 
-  '@akohn/dashql@0.0.20-latest.930.ge61d3edb4':
-    resolution: {integrity: sha512-LKBswYiIOruUsjW8sUzl60TypIxgG7qX+XyWq+x/15236rd8BR8SsYztxJmhRvR30poL7u81EE78nnabDOk/7A==}
+  '@akohn/dashql@0.0.20-latest.1023.g5d2357e5d':
+    resolution: {integrity: sha512-g1bCnfhlwSMKgZrnXnNW/DG2ns1sSICBqojm+fl4mMC+Qep6aOP+wNjnevAg+uiTddxJpCgY5FlL5rW/5uLlXg==}
     peerDependencies:
       hyperdb-wasm: 0.0.27499-dev.wasm.g2c696bfb
       vega-lite: ^6.5.0
@@ -1441,9 +1441,9 @@ packages:
 
 snapshots:
 
-  '@akohn/dashql-react@0.0.20-latest.930.ge61d3edb4(@akohn/dashql@0.0.20-latest.930.ge61d3edb4(hyperdb-wasm@0.0.27502-dev.wasm.g45eb2f3d))(@types/react@19.3.3)(apache-arrow@21.2.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@akohn/dashql-react@0.0.20-latest.1023.g5d2357e5d(@akohn/dashql@0.0.20-latest.1023.g5d2357e5d(hyperdb-wasm@0.0.27502-dev.wasm.g45eb2f3d))(@types/react@19.3.3)(apache-arrow@21.2.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
-      '@akohn/dashql': 0.0.20-latest.930.ge61d3edb4(hyperdb-wasm@0.0.27502-dev.wasm.g45eb2f3d)
+      '@akohn/dashql': 0.0.20-latest.1023.g5d2357e5d(hyperdb-wasm@0.0.27502-dev.wasm.g45eb2f3d)
       '@primer/behaviors': 1.11.0
       apache-arrow: 21.2.0
       d3: 7.9.2
@@ -1453,7 +1453,7 @@ snapshots:
     transitivePeerDependencies:
       - '@types/react'
 
-  '@akohn/dashql@0.0.20-latest.930.ge61d3edb4(hyperdb-wasm@0.0.27502-dev.wasm.g45eb2f3d)':
+  '@akohn/dashql@0.0.20-latest.1023.g5d2357e5d(hyperdb-wasm@0.0.27502-dev.wasm.g45eb2f3d)':
     dependencies:
       '@bufbuild/protobuf': 2.17.0
       '@zip.js/zip.js': 2.25.0
