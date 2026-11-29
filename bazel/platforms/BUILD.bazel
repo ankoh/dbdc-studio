@@ -16,3 +16,14 @@ platform(
         "@platforms//os:macos",
     ],
 )
+
+# The iOS platforms of the native host, the simulator on Apple Silicon and the devices
+platform(
+    name = "aarch64_ios_sim",
+    parents = ["@apple_support//platforms:ios_sim_arm64"],
+)
+
+platform(
+    name = "aarch64_ios",
+    parents = ["@apple_support//platforms:ios_arm64"],
+)

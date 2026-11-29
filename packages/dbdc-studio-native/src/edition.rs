@@ -50,8 +50,15 @@ impl Edition {
         }
     }
 
-    /// The name of the app, of its window and of its folder in the data folder of the user
+    /// The name of the app, of its window and of its folder in the data folder of the user. On iOS the name of the app
+    /// on the phone and of its record in App Store Connect, `APP_NAME` of scripts/package_ios.sh
     pub fn name(self) -> &'static str {
+        #[cfg(target_os = "ios")]
+        return match self {
+            Edition::Regular => "Database.com",
+            Edition::Dev => "Database.com Dev",
+        };
+        #[cfg(not(target_os = "ios"))]
         match self {
             Edition::Regular => "DBDC Studio",
             Edition::Dev => "DBDC Studio Dev",

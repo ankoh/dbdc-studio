@@ -1,11 +1,13 @@
-# The native host of DBDC Studio for macOS, on Tauri. It serves the bundle of the app from https://127.0.0.1:43170
-# with a certificate made at every launch and pinned in the web view (src/lib.rs, src/trust.rs), and answers the page
-# through one command, `host`.
+# The native host of DBDC Studio for macOS and iOS, on Tauri. It serves the bundle of the app from
+# https://127.0.0.1:43170 with a certificate made at every launch and pinned in the web view (src/lib.rs, src/trust.rs),
+# and answers the page through one command, `host`.
 #
 #   bazel run //packages/dbdc-studio-native:run                          # the app with //packages/dbdc-studio-app:native_bundle
 #   bazel run //packages/dbdc-studio-native:run_dev                      # the app on the Vite server of `pnpm dev`
 #   bazel test //packages/dbdc-studio-native:all                         # unit tests and the startup smoke test
 #   bazel run --config=release //packages/dbdc-studio-native:mac_package # the universal package in dist/native
+#   bazel run //packages/dbdc-studio-native:run_ios_sim                  # the app in the iOS simulator
+#   bazel run --config=release //packages/dbdc-studio-native:ios_package # the .ipa for TestFlight in dist/ios
 
 load("@rules_rust//cargo:defs.bzl", "cargo_build_script")
 load("@rules_rust//rust:defs.bzl", "rust_binary", "rust_library", "rust_test")
@@ -17,6 +19,14 @@ load("//bazel:rustfmt.bzl", "rustfmt_test")
 package(default_visibility = ["//visibility:private"])
 
 _MACOS_ONLY = ["@platforms//os:macos"]
+
+# The library and the app build for macOS and iOS. The targets that run them, and the iOS apps that a transition builds,
+# are macOS only: the host of the build is a Mac
+_APPLE_ONLY = select({
+    "@platforms//os:ios": [],
+    "@platforms//os:macos": [],
+    "//conditions:default": ["@platforms//:incompatible"],
+})
 
 # The configuration that tauri's macros read, the window icon included
 _TAURI_CONFIG = [
@@ -30,7 +40,7 @@ cargo_build_script(
     srcs = ["build.rs"],
     data = ["tauri.conf.json"] + glob(["frontend_stub/**"]),
     pkg_name = "dbdc-studio-native",
-    target_compatible_with = _MACOS_ONLY,
+    target_compatible_with = _APPLE_ONLY,
     deps = [
         "@crates//:serde_json",
         "@crates//:tauri-build",
@@ -51,10 +61,13 @@ _LIB_DEPS = [
     "@crates//:serde_json",
     "@crates//:sha2",
     "@crates//:tauri",
-    "@crates//:tauri-plugin-updater",
     "@crates//:tokio",
     "@crates//:tokio-rustls",
-]
+] + select({
+    # The updates of the desktop, iOS updates through the App Store
+    "@platforms//os:macos": ["@crates//:tauri-plugin-updater"],
+    "//conditions:default": [],
+})
 
 # The library in two builds that differ only by features: the app, and the app of `pnpm dev` that also answers the
 # Vite origin (`dev_origin`)
@@ -70,7 +83,7 @@ _LIB_DEPS = [
         crate_name = "dbdc_studio_native",
         crate_root = "src/lib.rs",
         edition = "2021",
-        target_compatible_with = _MACOS_ONLY,
+        target_compatible_with = _APPLE_ONLY,
         deps = _LIB_DEPS,
     )
     for name, features in [
@@ -85,7 +98,7 @@ _LIB_DEPS = [
         srcs = ["src/main.rs"],
         crate_name = "dbdc_studio_native_app",
         edition = "2021",
-        target_compatible_with = _MACOS_ONLY,
+        target_compatible_with = _APPLE_ONLY,
         visibility = visibility,
         deps = [lib],
     )
@@ -232,6 +245,94 @@ sh_binary(
         "@dbdc_studio_version//:version.env",
     ],
     tags = ["manual"],
+    target_compatible_with = _MACOS_ONLY,
+)
+
+# The app for the iOS simulator on Apple Silicon, built in a configuration of its own so that it doesn't evict the
+# macOS outputs
+platform_binary(
+    name = "app_ios_sim",
+    binary = ":app",
+    platform = "//bazel/platforms:aarch64_ios_sim",
+    tags = ["manual"],
+    target_compatible_with = _MACOS_ONLY,
+)
+
+# The app for iOS devices, in a configuration of its own as the one of the simulator
+platform_binary(
+    name = "app_ios",
+    binary = ":app",
+    platform = "//bazel/platforms:aarch64_ios",
+    tags = ["manual"],
+    target_compatible_with = _MACOS_ONLY,
+)
+
+# The signed .ipa for TestFlight in dist/ios, DBDC Studio or DBDC Studio Dev by the channel of the version
+# (scripts/package_ios.sh, docs/misc/ios_signing.md):
+# bazel run --config=release //packages/dbdc-studio-native:ios_package -- --build-number <n> --profile <p> --identity <i>
+sh_binary(
+    name = "ios_package",
+    srcs = ["scripts/package_ios.sh"],
+    args = [
+        "$(rootpath :app_ios)",
+        "$(rootpath @dbdc_studio_version//:version.env)",
+        "$(rootpath //packages/dbdc-studio-app:native_bundle)",
+        "$(rootpath //misc/logo:app_icon_testflight)",
+        "$(rootpath //misc/logo:app_icon_testflight_dev)",
+    ],
+    data = [
+        ":app_ios",
+        "//misc/logo:app_icon_testflight",
+        "//misc/logo:app_icon_testflight_dev",
+        "//packages/dbdc-studio-app:native_bundle",
+        "@dbdc_studio_version//:version.env",
+    ],
+    tags = ["manual"],
+    target_compatible_with = _MACOS_ONLY,
+)
+
+# The app in the iOS simulator, its output in the terminal: bazel run //packages/dbdc-studio-native:run_ios_sim
+# DBDC_STUDIO_IOS_SIMULATOR=<udid or name> picks the simulator, see scripts/ios_sim.sh
+sh_binary(
+    name = "run_ios_sim",
+    srcs = ["scripts/ios_sim.sh"],
+    args = [
+        "$(rootpath :app_ios_sim)",
+        "$(rootpath //packages/dbdc-studio-app:native_bundle)",
+        "$(rootpath //misc/logo:app_icon_ios_sim)",
+    ],
+    data = [
+        ":app_ios_sim",
+        "//misc/logo:app_icon_ios_sim",
+        "//packages/dbdc-studio-app:native_bundle",
+    ],
+    tags = ["manual"],
+    target_compatible_with = _MACOS_ONLY,
+)
+
+# The proof page reports both checks ok in the iOS simulator, as startup_smoke_test on macOS. Manual: it needs Xcode
+# with a simulator runtime of iOS 27.0 or newer
+sh_test(
+    name = "ios_sim_smoke_test",
+    size = "large",
+    srcs = ["scripts/ios_sim.sh"],
+    args = [
+        "$(rootpath :app_ios_sim)",
+        "$(rootpath //packages/dbdc-studio-app:native_bundle)",
+        "$(rootpath //misc/logo:app_icon_ios_sim)",
+        "--smoke-test",
+    ],
+    data = [
+        ":app_ios_sim",
+        "//misc/logo:app_icon_ios_sim",
+        "//packages/dbdc-studio-app:native_bundle",
+    ],
+    # The app binds port 43170 on the loopback that the simulator shares with the Mac
+    tags = [
+        "exclusive",
+        "manual",
+        "no-sandbox",
+    ],
     target_compatible_with = _MACOS_ONLY,
 )
 

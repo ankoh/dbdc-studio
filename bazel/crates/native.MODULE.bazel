@@ -1,5 +1,6 @@
 # Native crate universe @crates: the native host (//packages/dbdc-studio-native) and the release tool (//tools/pack).
-# Built for the macOS universal binary slices and Linux, never for wasm.
+# Built for the macOS universal binary slices, Linux and the iOS app of the native host (simulator and device), never for
+# wasm.
 #
 # The specs below are the only place that declares crate versions and features. BUILD files pick crates with
 # @crates//:<name>. After editing a spec, `bazel run //scripts:repin_crates` re-resolves bazel/crates/native/Cargo.lock.
@@ -33,12 +34,21 @@ crate_native.spec(package = "semver", version = "1.0.28")
 crate_native.spec(package = "serde", features = ["derive"], version = "1.0.229")
 crate_native.spec(package = "serde_json", features = ["preserve_order"], version = "1.0.154")
 crate_native.spec(package = "sha2", version = "0.11.1")
-crate_native.spec(package = "tauri", features = ["custom-protocol"], version = "2.12.7")
+# webview-data-url: the window that says why the app can't start on iOS (packages/dbdc-studio-native/src/start_error.rs)
+crate_native.spec(package = "tauri", features = ["custom-protocol", "webview-data-url"], version = "2.12.7")
 crate_native.spec(package = "tauri-build", version = "2.7.6")
 crate_native.spec(package = "tauri-plugin-updater", default_features = False, features = ["native-tls", "zip"], version = "2.14.1")
 crate_native.spec(package = "tokio", features = ["full"], version = "1.54.1")
 crate_native.spec(package = "tokio-rustls", default_features = False, features = ["logging", "ring", "tls12"], version = "0.26.4")
 crate_native.spec(package = "uuid", features = ["v4", "v5"], version = "1.29.3")
+# The build script of tauri builds its Swift package for iOS with swift-rs, which leaves the build tree of SwiftPM in
+# OUT_DIR. Its relative symlinks to directories aren't restored reliably when the out_dir comes from the remote cache,
+# so the patch keeps only the archive. The same patch as in DashQL.
+crate_native.annotation(
+    crate = "swift-rs",
+    patch_args = ["-p1"],
+    patches = ["//bazel/patches:swift-rs_out_dir.patch"],
+)
 crate_native.from_specs(
     name = "crates",
     cargo_lockfile = "//bazel/crates:native/Cargo.lock",
@@ -47,6 +57,8 @@ crate_native.from_specs(
         "aarch64-apple-darwin",
         "x86_64-apple-darwin",
         "x86_64-unknown-linux-gnu",
+        "aarch64-apple-ios-sim",
+        "aarch64-apple-ios",
     ],
 )
 use_repo(crate_native, "crates")

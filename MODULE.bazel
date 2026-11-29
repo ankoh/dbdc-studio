@@ -73,10 +73,13 @@ playwright(
 rust = use_extension("@rules_rust//rust:extensions.bzl", "rust")
 rust.toolchain(
     edition = "2021",
-    # Both macOS triples, so that the universal binary of the native host can be cross-compiled on either arch
+    # Both macOS triples, so that the universal binary of the native host can be cross-compiled on either arch, and
+    # the iOS app of the native host, the simulator on Apple Silicon and the devices
     extra_target_triples = [
         "aarch64-apple-darwin",
         "x86_64-apple-darwin",
+        "aarch64-apple-ios-sim",
+        "aarch64-apple-ios",
     ],
     versions = ["1.93.1"],
 )

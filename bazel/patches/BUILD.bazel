@@ -1,0 +1,2 @@
+# Patches of external dependencies, see bazel/crates/native.MODULE.bazel
+exports_files(glob(["*.patch"]))

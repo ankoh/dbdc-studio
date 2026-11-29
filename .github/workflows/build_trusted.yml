@@ -199,3 +199,79 @@ jobs:
                   ./dist/native/latest.json
                 if-no-files-found: error
                 retention-days: 7
+
+    # The .ipa for TestFlight, which publish.yml uploads: DBDC Studio from main (channel latest), DBDC Studio Dev from
+    # dev (scripts/package_ios.sh, docs/misc/ios_signing.md). Stable releases have no iOS build yet
+    ios:
+        name: iOS
+        if: inputs.signed && (inputs.channel == 'latest' || inputs.channel == 'dev')
+        # Until the iOS build is green: a failure doesn't fail the build and hold back the publish of the pages and the
+        # desktop release. testflight of publish.yml fails without the .ipa, so it stays visible
+        continue-on-error: true
+        runs-on: macos-26
+        needs: [version]
+        env:
+            DBDC_STUDIO_GIT_DESCRIBE: ${{ needs.version.outputs.describe }}
+        steps:
+            - uses: actions/checkout@v7
+              with:
+                  fetch-depth: 0
+                  ref: ${{ inputs.commit || github.sha }}
+
+            - name: Setup Bazel
+              uses: ./.github/actions/setup-bazel
+              with:
+                  bazel-mtls-ca: ${{ secrets.BAZEL_CACHE_MTLS_CA }}
+                  bazel-mtls-client-cert: ${{ secrets.BAZEL_CACHE_MTLS_CLIENT_CERT }}
+                  bazel-mtls-client-key: ${{ secrets.BAZEL_CACHE_MTLS_CLIENT_KEY }}
+
+            - name: Import the Apple Distribution certificate
+              id: identity
+              uses: ./.github/actions/import-signing-identity
+              with:
+                  certificate: ${{ secrets.IOS_DISTRIBUTION_BASE64 }}
+                  password: ${{ secrets.IOS_DISTRIBUTION_SECRET }}
+                  kind: Apple Distribution
+
+            - name: Build the iOS package
+              shell: bash
+              env:
+                  CHANNEL: ${{ inputs.channel }}
+                  IDENTITY: ${{ steps.identity.outputs.identity }}
+                  PROFILE_MAIN: ${{ secrets.IOS_APP_STORE_PROFILE_BASE64 }}
+                  PROFILE_DEV: ${{ secrets.IOS_APP_STORE_PROFILE_DEV_BASE64 }}
+                  RUN_NUMBER: ${{ github.run_number }}
+                  RUN_ATTEMPT: ${{ github.run_attempt }}
+              run: |
+                  set -euo pipefail
+                  # The App Store profile of the edition, and a build number above the last upload of its app: main
+                  # counts its commits, dev can move back to an older commit and counts the runs of on_push_dev.yml.
+                  # The attempt makes a re-run of all jobs a build of its own
+                  PROFILE="${RUNNER_TEMP}/app_store.mobileprovision"
+                  if [[ "${CHANNEL}" == "dev" ]]; then
+                      printf '%s' "${PROFILE_DEV}" | base64 --decode > "${PROFILE}"
+                      BUILD_NUMBER="${RUN_NUMBER}.${RUN_ATTEMPT}"
+                  else
+                      printf '%s' "${PROFILE_MAIN}" | base64 --decode > "${PROFILE}"
+                      BUILD_NUMBER="$(git rev-list --count HEAD).${RUN_ATTEMPT}"
+                  fi
+                  bazel run --config=release //packages/dbdc-studio-native:ios_package -- \
+                      --build-number "${BUILD_NUMBER}" \
+                      --profile "${PROFILE}" \
+                      --identity "${IDENTITY}"
+
+            - name: Remove the keychain
+              if: always()
+              shell: bash
+              run: |
+                  if [[ -n "${DBDC_STUDIO_SIGNING_KEYCHAIN:-}" ]]; then
+                      security delete-keychain "${DBDC_STUDIO_SIGNING_KEYCHAIN}"
+                  fi
+
+            - name: Upload the iOS package
+              uses: actions/upload-artifact@v7
+              with:
+                name: dbdc_studio_ios
+                path: ./dist/ios/*.ipa
+                if-no-files-found: error
+                retention-days: 7

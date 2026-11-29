@@ -14,11 +14,11 @@ DashQL goes into DashQL, not here.
 ## Index
 
 - Layout: `packages/dbdc-studio-app` (the web app and the bundle of the native host), `packages/dbdc-studio-native`
-  (the Tauri host for macOS), `misc/logo` (the icons of macOS, iOS and the favicons, see its `README.md`), `tools/pack`
-  (publishes the desktop releases to get.dbdc.studio)
+  (the Tauri host for macOS and iOS), `misc/logo` (the icons of macOS, iOS and the favicons, see its `README.md`),
+  `tools/pack` (publishes the desktop releases to get.dbdc.studio)
 - Build and release: `misc/build_bazel_cache.md` (remote cache), `misc/build_signing.md` (macOS signing and the update
-  key), `misc/deploy_cloudflare_pages.md` (deploying dbdc.studio, stable., dev., coverage.),
-  `misc/bootstrap_setup.md` (the external setup of GitHub, Cloudflare and Apple)
+  key), `misc/ios_signing.md` (the iOS apps and TestFlight), `misc/deploy_cloudflare_pages.md` (deploying dbdc.studio,
+  stable., dev., coverage.), `misc/bootstrap_setup.md` (the external setup of GitHub, Cloudflare and Apple)
 - Native host: `../dashql/docs/design/tauri_origin.md` explains why the host serves the app from loopback HTTPS with a
   pinned certificate instead of the custom scheme of Tauri.
 

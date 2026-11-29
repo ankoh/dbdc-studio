@@ -5,7 +5,7 @@
 //! origins of the app (src/lib.rs), and the command checks the origin of the calling page once more.
 //!
 //! The ops are the ones of the Tauri host of DashQL that DBDC Studio needs so far: the info of the host, opening a link
-//! in the browser, the color scheme of the window, the updates and the report of the startup smoke test.
+//! in the browser, the color scheme of the window, the updates (macOS only) and the report of the startup smoke test.
 
 use serde_json::{json, Value};
 use tauri::ipc::Channel;
@@ -32,6 +32,7 @@ fn string_arg(args: &Value, index: usize) -> Result<String, String> {
 }
 
 /// Run blocking work off the threads of the async runtime
+#[cfg(desktop)]
 async fn blocking<T: Send + 'static>(work: impl FnOnce() -> Result<T, String> + Send + 'static) -> Result<T, String> {
     tauri::async_runtime::spawn_blocking(work).await.map_err(|e| e.to_string())?
 }
@@ -50,6 +51,9 @@ pub async fn host<R: Runtime>(
     if webview.label() != crate::MAIN_WINDOW || !state.origins.contains(&origin) {
         return Err(format!("the host doesn't answer {origin}"));
     }
+    // Only the updates push events so far
+    #[cfg(not(desktop))]
+    let _ = on_event;
     match op.as_str() {
         "host.info" => Ok(json!({
             "host": "tauri",
@@ -63,7 +67,16 @@ pub async fn host<R: Runtime>(
             if parsed.scheme() != "https" {
                 return Err("Rejected external URL request".into());
             }
+            #[cfg(not(target_os = "ios"))]
             crate::system::open_url(parsed.as_str())?;
+            // UIApplication answers on the main thread only
+            #[cfg(target_os = "ios")]
+            app.run_on_main_thread(move || {
+                if let Err(error) = crate::system::open_url(parsed.as_str()) {
+                    eprintln!("[dbdc-studio] {error}");
+                }
+            })
+            .map_err(|e| e.to_string())?;
             Ok(Value::Null)
         }
         "setColorScheme" => {
@@ -78,7 +91,8 @@ pub async fn host<R: Runtime>(
             }
             Ok(Value::Null)
         }
-        // The updates of the app, src/updates.rs
+        // The updates of the app, src/updates.rs. iOS has none, TestFlight and the App Store update it
+        #[cfg(desktop)]
         "updates.attach" => {
             let updates = app.state::<crate::updates::Updates>();
             updates.attach(Box::new(move |event| {
@@ -86,14 +100,18 @@ pub async fn host<R: Runtime>(
             }));
             Ok(updates.status().to_json())
         }
+        #[cfg(desktop)]
         "updates.getStatus" => Ok(app.state::<crate::updates::Updates>().status().to_json()),
+        #[cfg(desktop)]
         "updates.check" => Ok(app.state::<crate::updates::Updates>().check(&app).await.to_json()),
+        #[cfg(desktop)]
         "updates.download" => {
             let channel = crate::updates::UpdateChannel::parse(&string_arg(&args, 0)?)?;
             app.state::<crate::updates::Updates>().download(&app, channel).await?;
             Ok(Value::Null)
         }
         // The bundle is swapped, the app starts again
+        #[cfg(desktop)]
         "updates.install" => {
             let updates = app.state::<crate::updates::Updates>();
             if !updates.enabled() {

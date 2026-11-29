@@ -20,9 +20,13 @@ DashQL; the names are those of the workflows.
 | `BAZEL_CACHE_MTLS_CLIENT_KEY` | client key, base64 PEM | same as DashQL |
 | `MACOS_DEVELOPER_ID_APPLICATION_BASE64` | Developer ID p12, base64 | same as DashQL, `build_signing.md` |
 | `MACOS_DEVELOPER_ID_APPLICATION_SECRET` | password of the p12 | same as DashQL |
-| `MACOS_STORE_ISSUER_ID` | App Store Connect issuer ID | same as DashQL |
-| `MACOS_STORE_KEY_ID` | App Store Connect key ID | same as DashQL |
-| `MACOS_STORE_KEY` | content of the `.p8` | same as DashQL |
+| `MACOS_STORE_ISSUER_ID` | App Store Connect issuer ID | the team of DashQL |
+| `MACOS_STORE_KEY_ID` | App Store Connect key ID | **new**, a key of its own, `ios_signing.md` |
+| `MACOS_STORE_KEY` | content of the `.p8` | **new** |
+| `IOS_DISTRIBUTION_BASE64` | Apple Distribution p12 (`-legacy`), base64 | **new**, a certificate of its own, `ios_signing.md` |
+| `IOS_DISTRIBUTION_SECRET` | password of the p12 | **new** |
+| `IOS_APP_STORE_PROFILE_BASE64` | App Store profile of `studio.dbdc`, base64 | **new**, `ios_signing.md` |
+| `IOS_APP_STORE_PROFILE_DEV_BASE64` | App Store profile of `studio.dbdc.dev`, base64 | **new** |
 | `MACOS_UPDATE_SIGNING_KEY` | minisign secret key | **new**, `build_signing.md` |
 | `MACOS_UPDATE_SIGNING_SECRET` | its password | **new** |
 | `PAGES_DBDC_STUDIO_ACCOUNT_ID` | Cloudflare account ID | Cloudflare |
@@ -64,7 +68,11 @@ and `ETag`, and caches the preflight for an hour.
 
 ## Apple
 
-- [ ] Nothing new for the Developer ID and notarization: the DashQL team, the same secrets.
+- [ ] The Developer ID is the one of DashQL, the same secrets. Notarization uses the API key of DBDC Studio
+      (`MACOS_STORE_*`, `ios_signing.md`).
+- [ ] iOS, see `ios_signing.md`: the App IDs `studio.dbdc` and `studio.dbdc.dev`, their App Store profiles, the app
+      records DBDC Studio and DBDC Studio Dev in App Store Connect, their internal TestFlight groups, the `IOS_*`
+      secrets.
 - [x] A new minisign update key pair (key id 375F42A21C8A6906), its public key in
       `packages/dbdc-studio-native/src/updates.rs`, see `build_signing.md`.
 
@@ -72,7 +80,8 @@ and `ETag`, and caches the preflight for an hour.
 
 1. Push `main` with the tag: **Main** builds, tests, runs the coverage, deploys `dbdc.studio` and
    `coverage.dbdc.studio` and publishes the desktop release of `latest` to `get.dbdc.studio`.
-2. `git push -f origin main:dev`: **Dev** deploys `dev.dbdc.studio` and the channel `dev`.
+2. `git push -f origin main:dev`: **Dev** deploys `dev.dbdc.studio` and the channel `dev`. Both runs also upload
+   their iOS build to TestFlight (DBDC Studio, DBDC Studio Dev).
 3. `git tag v0.0.1 && git push origin v0.0.1`: **Tag** deploys `stable.dbdc.studio` and the channel `stable`.
 
 Check: `https://dbdc.studio` shows both checks green, `https://get.dbdc.studio/latest.json` names the release, the

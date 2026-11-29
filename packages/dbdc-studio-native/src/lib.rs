@@ -1,4 +1,5 @@
-//! The native host of DBDC Studio for macOS, a trimmed copy of the Tauri host of DashQL (packages/dashql-tauri).
+//! The native host of DBDC Studio for macOS and iOS, a trimmed copy of the Tauri host of DashQL
+//! (packages/dashql-tauri).
 //!
 //! The app serves its bundle from `https://127.0.0.1:43170` (DBDC Studio Dev from 43171, src/edition.rs) with a
 //! certificate made at this launch, pins that certificate in the web view, and answers the page through one command,
@@ -10,13 +11,18 @@
 //! 2. make the certificate and pin it, serve the bundle;
 //! 3. allow `host` to the origin, as a capability added at run time;
 //! 4. open the window on `about:blank`, hook the trust of the web view, then load the origin.
+//!
+//! iOS runs the same start. An iOS app must not quit itself, so a start that fails shows why in a window of its own
+//! (src/start_error.rs), and it has no updates of its own: TestFlight and the App Store update it.
 
 pub mod edition;
 pub mod host;
 pub mod server;
 pub mod smoke;
+pub mod start_error;
 pub mod system;
 pub mod trust;
+#[cfg(desktop)]
 pub mod updates;
 
 use std::path::PathBuf;
@@ -92,10 +98,47 @@ fn may_navigate(url: &tauri::Url, origins: &[String]) -> bool {
     url.as_str() == "about:blank" || origins.iter().any(|origin| *origin == host::origin_of(url))
 }
 
-/// End a start that can't go on: print why and exit
+/// End a start that can't go on before the app runs. macOS prints why and exits; an iOS app must not quit, it shows
+/// why in a window (src/start_error.rs)
 fn fail_start(message: &str, code: i32) -> ! {
     eprintln!("[dbdc-studio] {message}");
+    #[cfg(target_os = "ios")]
+    {
+        let _ = code;
+        start_error::run(message)
+    }
+    #[cfg(not(target_os = "ios"))]
     std::process::exit(code)
+}
+
+/// End a start that can't go on while the app runs: as `fail_start`, iOS replaces the page with the reason
+fn fail_running<R: Runtime>(app: &AppHandle<R>, message: &str, code: i32) {
+    #[cfg(target_os = "ios")]
+    {
+        eprintln!("[dbdc-studio] {message}");
+        let _ = code;
+        start_error::show(app, message);
+    }
+    #[cfg(not(target_os = "ios"))]
+    {
+        let _ = app;
+        fail_start(message, code)
+    }
+}
+
+/// The resources of the app. On iOS the bundle is flat, the resources lie beside the binary, and Tauri doesn't know
+/// the folder
+fn resource_dir<R: Runtime>(app: &tauri::App<R>) -> Result<PathBuf, Box<dyn std::error::Error>> {
+    #[cfg(target_os = "ios")]
+    {
+        let _ = app;
+        let binary = std::env::current_exe()?;
+        Ok(binary.parent().ok_or("the app has no bundle")?.to_path_buf())
+    }
+    #[cfg(not(target_os = "ios"))]
+    {
+        Ok(app.path().resource_dir()?)
+    }
 }
 
 /// The context of the app, from tauri.conf.json
@@ -116,6 +159,7 @@ pub fn reload<R: Runtime>(app: &AppHandle<R>) -> Result<(), String> {
     Ok(())
 }
 
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let options = match Options::parse(std::env::args().skip(1)) {
         Ok(options) => options,
@@ -126,14 +170,7 @@ pub fn run() {
     // 1. The port of the edition, before anything else
     let listener = match server::bind(server::port()) {
         Ok(listener) => listener,
-        Err(error) => fail_start(
-            &format!(
-                "{name} can't start: the port {} of 127.0.0.1 is taken ({error}). {name} keeps its data under that port. \
-                 Quit the program that uses it, then start {name} again.",
-                server::port(),
-            ),
-            3,
-        ),
+        Err(error) => fail_start(&start_error::port_bind_message(edition::Edition::current(), &error), 3),
     };
     // 2. The certificate of this launch and its pin
     let certificate = match server::Certificate::generate() {
@@ -149,22 +186,26 @@ pub fn run() {
     };
 
     // The bare binary of Bazel looks for no updates, unless DBDC_STUDIO_ENABLE_DEV_UPDATES is set
+    #[cfg(desktop)]
     let packaged = system::bundle_version().is_some() || std::env::var_os("DBDC_STUDIO_ENABLE_DEV_UPDATES").is_some();
+    #[cfg(desktop)]
     let update_source = updates::Source::release().filter(|_| packaged);
 
     let origins = host_origins();
     let start_url = options.dev_server.clone().unwrap_or_else(|| format!("{}/", server::origin()));
 
+    let builder = tauri::Builder::default().invoke_handler(tauri::generate_handler![host::host]);
     // The plugin is called from Rust only: no capability grants its commands to the page, src/updates.rs
-    let builder = tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![host::host])
-        .plugin(tauri_plugin_updater::Builder::new().build());
+    #[cfg(desktop)]
+    let builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
+    #[cfg(desktop)]
     let plugin_source = update_source.clone();
     let builder = builder.setup(move |app| {
+        // A failure of the start ends it on macOS, iOS shows it in place of the page
         let started = (|| -> Result<(), Box<dyn std::error::Error>> {
             let renderer = match &options.renderer {
                 Some(renderer) => renderer.clone(),
-                None => app.path().resource_dir()?.join("renderer"),
+                None => resource_dir(app)?.join("renderer"),
             };
             if !renderer.join("index.html").is_file() {
                 return Err(format!("{name} has no bundle at {}", renderer.display()).into());
@@ -183,6 +224,7 @@ pub fn run() {
             let smoke =
                 options.smoke_test.then(|| smoke::SmokeTest::start(server.stats.clone(), true, options.smoke_reloads));
             app.manage(host::HostState { origins: origins.clone(), smoke });
+            #[cfg(desktop)]
             {
                 let updates = updates::Updates::new(update_source, &app.package_info().version.to_string());
                 // A launch of the user looks once at its start
@@ -210,14 +252,15 @@ pub fn run() {
                 tauri::async_runtime::spawn(async move {
                     // Runs before the removal, the main thread runs its tasks in order
                     if let Err(error) = handle.run_on_main_thread(initialize_webkit) {
-                        fail_start(&format!("{name} can't initialize WebKit: {error}"), 1);
+                        fail_running(&handle, &format!("{name} can't initialize WebKit: {error}"), 1);
+                        return;
                     }
                     if let Err(error) = handle.remove_data_store(TEST_STORE).await {
                         // A store that was never made can't be removed either
                         eprintln!("[dbdc-studio] the store of the tests was not removed: {error}");
                     }
                     if let Err(error) = window.open(&handle) {
-                        fail_start(&format!("{name} can't open its window: {error}"), 1);
+                        fail_running(&handle, &format!("{name} can't open its window: {error}"), 1);
                     }
                 });
             } else {
@@ -226,7 +269,7 @@ pub fn run() {
             Ok(())
         })();
         if let Err(error) = started {
-            fail_start(&format!("{name} can't start: {error}"), 1);
+            fail_running(app.handle(), &format!("{name} can't start: {error}"), 1);
         }
         Ok(())
     });
@@ -240,15 +283,16 @@ pub fn run() {
         }
     }
     // The key of the updates is a constant of the build and the feed comes per check
+    #[cfg(desktop)]
     context.config_mut().plugins.0.insert("updater".into(), updates::plugin_config(plugin_source.as_ref(), false));
     let app = match builder.build(context) {
         Ok(app) => app,
         Err(error) => fail_start(&format!("{name} failed: {error}"), 1),
     };
     app.run(|app, event| match event {
-        // On macOS the app outlives its window, like other apps of the Mac: a click on the Dock opens it again. An exit
-        // with a code, app.exit(), still ends it
-        #[cfg(target_os = "macos")]
+        // On macOS the app outlives its window, like other apps of the Mac: a click on the Dock opens it again. An iOS
+        // app never quits itself, its window goes only for a reload. An exit with a code, app.exit(), still ends it
+        #[cfg(any(target_os = "macos", target_os = "ios"))]
         tauri::RunEvent::ExitRequested { code: None, api, .. } => {
             api.prevent_exit();
         }
@@ -321,10 +365,15 @@ impl Window {
         let navigation_origins = self.origins.clone();
         let mut window = WebviewWindowBuilder::new(app, MAIN_WINDOW, WebviewUrl::External("about:blank".parse()?))
             .on_navigation(move |url| may_navigate(url, &navigation_origins))
-            .on_new_window(|_, _| tauri::webview::NewWindowResponse::Deny)
-            .title(edition::Edition::current().name())
-            .inner_size(1280.0, 860.0)
-            .background_color(WINDOW_BACKGROUND_LIGHT);
+            .on_new_window(|_, _| tauri::webview::NewWindowResponse::Deny);
+        // An iOS window fills the screen and has no title
+        #[cfg(desktop)]
+        {
+            window = window
+                .title(edition::Edition::current().name())
+                .inner_size(1280.0, 860.0)
+                .background_color(WINDOW_BACKGROUND_LIGHT);
+        }
         // Not `incognito`: WebKit's non-persistent store fails OPFS, and the embedded Hyper keeps its files there
         if self.smoke_test {
             window = window.data_store_identifier(TEST_STORE).initialization_script(smoke::script(server::origin()));
@@ -342,7 +391,11 @@ impl Window {
                         println!("__DBDC_STUDIO_TRUST__ {{\"hooked\":{:?}}}", installed.delegate_class);
                     }
                 }
-                Err(error) => fail_start(&format!("DBDC Studio can't pin its certificate: {error}"), 1),
+                Err(error) => {
+                    let name = edition::Edition::current().name();
+                    fail_running(navigate.app_handle(), &format!("{name} can't pin its certificate: {error}"), 1);
+                    return;
+                }
             }
             let _ = (webview, report_hook);
             let loaded = start_url
@@ -350,7 +403,8 @@ impl Window {
                 .map_err(|error| format!("{error}"))
                 .and_then(|url| navigate.navigate(url).map_err(|error| error.to_string()));
             if let Err(error) = loaded {
-                fail_start(&format!("DBDC Studio can't load {start_url}: {error}"), 1);
+                let name = edition::Edition::current().name();
+                fail_running(navigate.app_handle(), &format!("{name} can't load {start_url}: {error}"), 1);
             }
         })?;
         Ok(())

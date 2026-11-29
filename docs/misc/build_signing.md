@@ -1,8 +1,9 @@
 # macOS signing
 
 The native host (`packages/dbdc-studio-native`) is signed with a Developer ID, notarized with an App Store Connect API
-key, and its updates are signed with a minisign key of their own. The same Apple team as DashQL is used, so the first
-two are the DashQL values; the update key is new.
+key, and its updates are signed with a minisign key of their own. The same Apple team as DashQL is used: the
+Developer ID is the one of DashQL, the API key is one of DBDC Studio (made in `ios_signing.md`, it also uploads the iOS
+apps), and the update key is new.
 
 ## Developer ID and notarization
 

@@ -1,6 +1,6 @@
 //! What the host asks of the system: opening a URL in the browser of the user, the version of the bundle.
 
-/// Open an https URL in the default browser. The caller checked the scheme
+/// Open an https URL in the default browser. The caller checked the scheme; on iOS it calls on the main thread
 pub fn open_url(url: &str) -> Result<(), String> {
     #[cfg(target_os = "macos")]
     {
@@ -28,19 +28,49 @@ pub fn open_url(url: &str) -> Result<(), String> {
             }
         })
     }
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(target_os = "ios")]
+    {
+        use objc2::runtime::AnyObject;
+        use objc2::{class, msg_send};
+        let text = std::ffi::CString::new(url).map_err(|_| "the URL has a NUL")?;
+        objc2::rc::autoreleasepool(|_| {
+            // SAFETY: NSString, NSURL and UIApplication are used as documented on the main thread (the caller's), the
+            // objects live in the pool; a nil completion handler is allowed. The system answers later
+            unsafe {
+                let string: *mut AnyObject = msg_send![class!(NSString), stringWithUTF8String: text.as_ptr()];
+                if string.is_null() {
+                    return Err("the URL is no UTF-8".to_string());
+                }
+                let ns_url: *mut AnyObject = msg_send![class!(NSURL), URLWithString: string];
+                if ns_url.is_null() {
+                    return Err(format!("the system doesn't take {url}"));
+                }
+                let application: *mut AnyObject = msg_send![class!(UIApplication), sharedApplication];
+                let options: *mut AnyObject = msg_send![class!(NSDictionary), dictionary];
+                let () = msg_send![
+                    application,
+                    openURL: ns_url,
+                    options: options,
+                    completionHandler: std::ptr::null_mut::<AnyObject>()
+                ];
+                Ok(())
+            }
+        })
+    }
+    #[cfg(not(any(target_os = "macos", target_os = "ios")))]
     {
         Err(format!("this host can't open {url} yet"))
     }
 }
 
-/// The key of the Info.plist of the bundle with the version of DBDC Studio, the full semver (scripts/package_macos.sh).
-/// `CFBundleShortVersionString` takes up to three numbers, the prerelease of a version goes here
+/// The key of the Info.plist of the bundle with the version of DBDC Studio, the full semver (scripts/package_macos.sh,
+/// scripts/package_ios.sh). `CFBundleShortVersionString` takes up to three numbers, the prerelease of a version goes
+/// here
 pub const VERSION_KEY: &str = "DBDCStudioVersion";
 
 /// The version that the bundle of the app was packaged with, None outside of a bundle (Bazel runs the bare binary)
 pub fn bundle_version() -> Option<String> {
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", target_os = "ios"))]
     {
         use objc2::runtime::AnyObject;
         use objc2::{class, msg_send};
@@ -70,7 +100,7 @@ pub fn bundle_version() -> Option<String> {
             }
         })
     }
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(not(any(target_os = "macos", target_os = "ios")))]
     {
         None
     }

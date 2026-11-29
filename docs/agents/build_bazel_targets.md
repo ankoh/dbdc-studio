@@ -26,13 +26,18 @@ pnpm dev                                                 # the dev server on htt
 | `//packages/dbdc-studio-native:run` | The native host with the native bundle |
 | `//packages/dbdc-studio-native:run_dev` | The native host on the dev server of `pnpm dev` |
 | `//packages/dbdc-studio-native:mac_package` | The universal macOS package in `dist/native/`, signed and notarized with `CSC_NAME` and `APPLE_API_*`, see `docs/misc/build_signing.md` |
+| `//packages/dbdc-studio-native:run_ios_sim` | The native host in the iOS simulator, its output in the terminal (macOS with Xcode and an iOS 27.0+ runtime). `DBDC_STUDIO_IOS_SIMULATOR=<udid or name>` picks the simulator |
+| `//packages/dbdc-studio-native:ios_sim_smoke_test` | The proof page reports both checks ok in the iOS simulator (manual; quit the macOS app first, the simulator shares port 43170 with the Mac) |
+| `//packages/dbdc-studio-native:ios_package` | The signed `.ipa` for TestFlight in `dist/ios/`, `-- --build-number <n> --profile <p> --identity <i>`, see `docs/misc/ios_signing.md` |
 | `//misc/logo:app_icon_icns`, `:app_icon_icns_dev` | The `.icns` of DBDC Studio and DBDC Studio Dev, see `misc/logo/README.md` |
 | `//misc/logo:app_icon_testflight`, `:app_icon_testflight_dev`, `:app_icon_ios_sim`, `:app_icon_ios_sim_dev` | The icons of iOS: the PNGs of TestFlight and the catalogs compiled for the simulator (macOS only) |
 | `//misc/logo:favicons` | `favicon.svg`, `favicon.ico` and `apple-touch-icon.png` of the app |
 | `//tools/pack:pack` | The release tool: `publish` uploads the macOS package and the update manifests to get.dbdc.studio, `vacuum` removes expired releases, `coverage-badge` renders the coverage badge |
 | `//bazel:eslint_fix` | ESLint with `--fix` on the workspace |
 
-`mac_package`, `run`, `run_dev` and `pack` produce their outputs when they run: use `bazel run`.
+`mac_package`, `ios_package`, `run`, `run_dev`, `run_ios_sim` and `pack` produce their outputs when they run: use
+`bazel run`. `:app_ios_sim` and `:app_ios` build the app for the simulator and for devices, each in a configuration of
+its own (`//bazel/platforms:aarch64_ios_sim`, `:aarch64_ios`), so they don't evict the macOS outputs.
 
 ## Versions
 
