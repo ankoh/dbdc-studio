@@ -1,0 +1,8 @@
+DBDC Studio — Third-Party Notices
+=================================
+
+DBDC Studio is licensed under the Mozilla Public License 2.0 (see LICENSE).
+
+It is derived from DashQL (https://github.com/ankoh/dashql, MPL-2.0) and bundles the npm packages
+@akohn/dashql and @akohn/dashql-react (MPL-2.0) and hyperdb-wasm, which carry their own notices in
+their packages.

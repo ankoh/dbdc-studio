@@ -1,0 +1,9 @@
+packages:
+  - 'packages/*'
+# The dev builds of hyperdb-wasm and of the DashQL packages are younger than the minimum release age of pnpm
+minimumReleaseAgeExclude:
+  - hyperdb-wasm@0.0.27499-dev.wasm.g2c696bfb || 0.0.27502-dev.wasm.g45eb2f3d
+  - '@akohn/dashql@0.0.20-latest.930.ge61d3edb4'
+  - '@akohn/dashql-react@0.0.20-latest.930.ge61d3edb4'
+allowBuilds:
+  protobufjs: false

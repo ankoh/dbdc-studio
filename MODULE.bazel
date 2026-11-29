@@ -1,0 +1,93 @@
+module(
+    name = "dbdc_studio",
+    version = "0.1.0",
+)
+
+bazel_dep(name = "rules_cc", version = "0.2.27")
+bazel_dep(name = "rules_rust", version = "0.70.0")
+bazel_dep(name = "platforms", version = "1.1.0")
+bazel_dep(name = "apple_support", version = "2.9.1")
+
+# JS/TS (aspect rules) of the app
+bazel_dep(name = "aspect_bazel_lib", version = "2.22.5")
+bazel_dep(name = "aspect_rules_js", version = "3.5.2")
+bazel_dep(name = "aspect_rules_ts", version = "3.10.1")
+bazel_dep(name = "rules_nodejs", version = "6.7.7")
+bazel_dep(name = "rules_shell", version = "0.8.0")
+
+# Node.js toolchain of the JavaScript and TypeScript rules.
+node = use_extension("@rules_nodejs//nodejs:extensions.bzl", "node")
+node.toolchain(node_version = "24.22.1")
+use_repo(node, "nodejs_toolchains")
+
+register_toolchains("@nodejs_toolchains//:all")
+
+bazel_lib_toolchains = use_extension("@aspect_bazel_lib//lib:extensions.bzl", "toolchains")
+bazel_lib_toolchains.copy_to_directory()
+use_repo(bazel_lib_toolchains, "copy_to_directory_toolchains")
+
+register_toolchains("@copy_to_directory_toolchains//:all")
+
+# npm deps from the pnpm lockfile at the repo root: run "pnpm install" to update.
+npm = use_extension("@aspect_rules_js//npm:extensions.bzl", "npm", dev_dependency = True)
+npm.npm_translate_lock(
+    name = "npm",
+    data = [
+        "//:package.json",
+        "//:pnpm-workspace.yaml",
+    ],
+    pnpm_lock = "//:pnpm-lock.yaml",
+    verify_node_modules_ignored = "//:.bazelignore",
+    # Hoist the platform-specific native binaries of Vite 8 so that Node.js module resolution finds them from the exec
+    # configuration of js_run_binary, see the same block in dashql.
+    public_hoist_packages = {
+        "@rolldown/binding-darwin-arm64": [""],
+        "@rolldown/binding-darwin-x64": [""],
+        "@rolldown/binding-linux-x64-gnu": [""],
+        "@rolldown/binding-linux-arm64-gnu": [""],
+        "lightningcss-darwin-arm64": [""],
+        "lightningcss-darwin-x64": [""],
+        "lightningcss-linux-x64-gnu": [""],
+        "lightningcss-linux-arm64-gnu": [""],
+    },
+)
+use_repo(npm, "npm")
+
+playwright = use_repo_rule("//bazel:playwright.bzl", "playwright_repository")
+
+playwright(
+    name = "playwright_chromium",
+    browser = "chromium",
+)
+
+playwright(
+    name = "playwright_firefox",
+    browser = "firefox",
+)
+
+playwright(
+    name = "playwright_webkit",
+    browser = "webkit",
+)
+
+rust = use_extension("@rules_rust//rust:extensions.bzl", "rust")
+rust.toolchain(
+    edition = "2021",
+    # Both macOS triples, so that the universal binary of the native host can be cross-compiled on either arch
+    extra_target_triples = [
+        "aarch64-apple-darwin",
+        "x86_64-apple-darwin",
+    ],
+    versions = ["1.93.1"],
+)
+use_repo(rust, "rust_toolchains")
+
+register_toolchains("@rust_toolchains//:all")
+
+# The version of DBDC Studio (git describe -> version.env for the genrules of the packages).
+dbdc_studio_version = use_repo_rule("//bazel:versioning.bzl", "dbdc_studio_version_repository")
+
+dbdc_studio_version(name = "dbdc_studio_version")
+
+# The crates of the native host and the release tool, with a Cargo.lock under bazel/crates/native/.
+include("//bazel/crates:native.MODULE.bazel")

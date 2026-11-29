@@ -1,0 +1,237 @@
+# The native host of DBDC Studio for macOS, on Tauri. It serves the bundle of the app from https://127.0.0.1:47825
+# with a certificate made at every launch and pinned in the web view (src/lib.rs, src/trust.rs), and answers the page
+# through one command, `host`.
+#
+#   bazel run //packages/dbdc-studio-native:run                          # the app with //packages/dbdc-studio-app:native_bundle
+#   bazel run //packages/dbdc-studio-native:run_dev                      # the app on the Vite server of `pnpm dev`
+#   bazel test //packages/dbdc-studio-native:all                         # unit tests and the startup smoke test
+#   bazel run --config=release //packages/dbdc-studio-native:mac_package # the universal package in dist/native
+
+load("@rules_rust//cargo:defs.bzl", "cargo_build_script")
+load("@rules_rust//rust:defs.bzl", "rust_binary", "rust_library", "rust_test")
+load("@rules_shell//shell:sh_binary.bzl", "sh_binary")
+load("@rules_shell//shell:sh_test.bzl", "sh_test")
+load("//bazel:platform_binary.bzl", "platform_binary")
+load("//bazel:rustfmt.bzl", "rustfmt_test")
+
+package(default_visibility = ["//visibility:private"])
+
+_MACOS_ONLY = ["@platforms//os:macos"]
+
+# The configuration that tauri's macros read, the window icon included
+_TAURI_CONFIG = [
+    "tauri.conf.json",
+    "//misc/logo:icon_icns_source",
+    "//misc/logo:icon_png_source",
+] + glob(["frontend_stub/**"])
+
+# The ACL of the command `host`, see build.rs
+cargo_build_script(
+    name = "build_script",
+    srcs = ["build.rs"],
+    data = ["tauri.conf.json"] + glob(["frontend_stub/**"]),
+    pkg_name = "dbdc-studio-native",
+    target_compatible_with = _MACOS_ONLY,
+    deps = [
+        "@crates//:serde_json",
+        "@crates//:tauri-build",
+    ],
+)
+
+_LIB_DEPS = [
+    ":build_script",
+    "@crates//:block2",
+    "@crates//:bytes",
+    "@crates//:http-body-util",
+    "@crates//:hyper",
+    "@crates//:hyper-util",
+    "@crates//:objc2",
+    "@crates//:percent-encoding",
+    "@crates//:rcgen",
+    "@crates//:rustls",
+    "@crates//:serde_json",
+    "@crates//:sha2",
+    "@crates//:tauri",
+    "@crates//:tauri-plugin-updater",
+    "@crates//:tokio",
+    "@crates//:tokio-rustls",
+]
+
+# The library in two builds that differ only by features: the app, and the app of `pnpm dev` that also answers the
+# Vite origin (`dev_origin`)
+[
+    rust_library(
+        name = name,
+        srcs = glob(
+            ["src/**/*.rs"],
+            exclude = ["src/main.rs"],
+        ),
+        compile_data = _TAURI_CONFIG,
+        crate_features = features,
+        crate_name = "dbdc_studio_native",
+        crate_root = "src/lib.rs",
+        edition = "2021",
+        target_compatible_with = _MACOS_ONLY,
+        deps = _LIB_DEPS,
+    )
+    for name, features in [
+        ("lib", []),
+        ("lib_dev", ["dev_origin"]),
+    ]
+]
+
+[
+    rust_binary(
+        name = name,
+        srcs = ["src/main.rs"],
+        crate_name = "dbdc_studio_native_app",
+        edition = "2021",
+        target_compatible_with = _MACOS_ONLY,
+        visibility = visibility,
+        deps = [lib],
+    )
+    for name, lib, visibility in [
+        ("app", ":lib", ["//visibility:public"]),
+        ("app_dev", ":lib_dev", ["//visibility:private"]),
+    ]
+]
+
+# The app with the bundle of the renderer: bazel run //packages/dbdc-studio-native:run
+sh_binary(
+    name = "run",
+    srcs = ["scripts/run_native.sh"],
+    args = [
+        "$(rootpath :app)",
+        "$(rootpath //packages/dbdc-studio-app:native_bundle)",
+    ],
+    data = [
+        ":app",
+        "//packages/dbdc-studio-app:native_bundle",
+    ],
+    target_compatible_with = _MACOS_ONLY,
+)
+
+# The app on the Vite server of `pnpm dev`: bazel run //packages/dbdc-studio-native:run_dev
+sh_binary(
+    name = "run_dev",
+    srcs = ["scripts/run_native.sh"],
+    args = [
+        "$(rootpath :app_dev)",
+        "$(rootpath //packages/dbdc-studio-app:native_bundle)",
+        "--dev-server=http://localhost:9003",
+    ],
+    data = [
+        ":app_dev",
+        "//packages/dbdc-studio-app:native_bundle",
+    ],
+    target_compatible_with = _MACOS_ONLY,
+)
+
+# The unit tests: the paths, types and headers of the server, the decisions of the pin, the arguments, the updates
+rust_test(
+    name = "test",
+    size = "small",
+    crate = ":lib",
+)
+
+# The app starts with the bundle and the proof page reports both checks ok inside WKWebView: the native host, the
+# DashQL core, the embedded Hyper, cross-origin isolation, see src/smoke.rs
+sh_test(
+    name = "startup_smoke_test",
+    size = "large",
+    srcs = ["scripts/run_native.sh"],
+    args = [
+        "$(rootpath :app)",
+        "$(rootpath //packages/dbdc-studio-app:native_bundle)",
+        "--smoke-test",
+    ],
+    data = [
+        ":app",
+        "//packages/dbdc-studio-app:native_bundle",
+    ],
+    # The app binds port 47825, the tests that run it run alone
+    tags = [
+        "exclusive",
+        "no-sandbox",
+    ],
+    target_compatible_with = _MACOS_ONLY,
+)
+
+# The keys and the signatures of the updates (signing/lib.rs): bazel run //packages/dbdc-studio-native:sign_update
+rust_library(
+    name = "update_signing",
+    srcs = ["signing/lib.rs"],
+    crate_root = "signing/lib.rs",
+    edition = "2021",
+    deps = [
+        "@crates//:base64",
+        "@crates//:minisign",
+    ],
+)
+
+rust_test(
+    name = "update_signing_test",
+    size = "small",
+    crate = ":update_signing",
+)
+
+rust_binary(
+    name = "sign_update",
+    srcs = ["signing/main.rs"],
+    crate_root = "signing/main.rs",
+    edition = "2021",
+    visibility = ["//visibility:public"],
+    deps = [":update_signing"],
+)
+
+# The universal macOS package in dist/native, see scripts/package_macos.sh:
+# bazel run --config=release //packages/dbdc-studio-native:mac_package
+[
+    platform_binary(
+        name = "app_" + arch,
+        binary = ":app",
+        platform = "//bazel/platforms:%s_macos" % arch,
+        tags = ["manual"],
+        target_compatible_with = _MACOS_ONLY,
+    )
+    for arch in [
+        "aarch64",
+        "x86_64",
+    ]
+]
+
+# The binaries of both architectures in one. Both slices have the same path in the runfiles, so lipo runs here
+genrule(
+    name = "app_universal",
+    srcs = [
+        ":app_aarch64",
+        ":app_x86_64",
+    ],
+    outs = ["app_universal.bin"],
+    cmd = "/usr/bin/lipo -create $(location :app_aarch64) $(location :app_x86_64) -output $@",
+    tags = ["manual"],
+    target_compatible_with = _MACOS_ONLY,
+)
+
+sh_binary(
+    name = "mac_package",
+    srcs = ["scripts/package_macos.sh"],
+    args = [
+        "$(location :app_universal)",
+        "$(rlocationpath @dbdc_studio_version//:version.env)",
+        "$(location :sign_update)",
+    ],
+    data = [
+        ":app_universal",
+        ":sign_update",
+        "//:NOTICE",
+        "//misc/logo:icon_icns_source",
+        "//packages/dbdc-studio-app:native_bundle",
+        "@dbdc_studio_version//:version.env",
+    ],
+    tags = ["manual"],
+    target_compatible_with = _MACOS_ONLY,
+)
+
+# rustfmt of the Rust files of the package, see //bazel:rustfmt.bzl
+rustfmt_test()

@@ -1,0 +1,41 @@
+# The release tool of the native host: `publish` uploads the macOS package and moves the channel feeds of
+# get.dbdc.studio, `vacuum` removes old releases, `coverage-badge` renders the coverage badge.
+#
+#   bazel run //tools/pack -- publish --channel <stable|latest|dev> --source-dir <repo> --tauri-package-dir <dir>
+#   bazel run //tools/pack -- vacuum --keep-stable 100 --keep-latest 10 --keep-dev 10
+load("@rules_rust//rust:defs.bzl", "rust_binary", "rust_test")
+load("//bazel:rustfmt.bzl", "rustfmt_test")
+
+rust_binary(
+    name = "pack",
+    srcs = glob(["src/**/*.rs"]),
+    crate_root = "src/main.rs",
+    edition = "2021",
+    visibility = ["//visibility:public"],
+    deps = [
+        "@crates//:anyhow",
+        "@crates//:aws-config",
+        "@crates//:aws-credential-types",
+        "@crates//:aws-sdk-s3",
+        "@crates//:chrono",
+        "@crates//:clap",
+        "@crates//:env_logger",
+        "@crates//:futures",
+        "@crates//:git2",
+        "@crates//:lazy_static",
+        "@crates//:log",
+        "@crates//:regex",
+        "@crates//:semver",
+        "@crates//:serde",
+        "@crates//:serde_json",
+        "@crates//:tokio",
+        "@crates//:uuid",
+    ],
+)
+
+rust_test(
+    name = "test",
+    crate = ":pack",
+)
+
+rustfmt_test()

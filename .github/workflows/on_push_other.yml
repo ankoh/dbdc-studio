@@ -1,0 +1,17 @@
+name: Branch
+
+on:
+    push:
+        branches-ignore:
+            - 'main'
+            # on_push_dev.yml builds and deploys dev
+            - 'dev'
+
+jobs:
+    build:
+        name: Build
+        uses: ./.github/workflows/build_trusted.yml
+        with:
+            commit: ${{ github.sha }}
+            signed: false
+        secrets: inherit

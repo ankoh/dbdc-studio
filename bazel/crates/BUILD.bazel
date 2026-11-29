@@ -1,0 +1,2 @@
+# Cargo lockfiles of the crate universes declared in the *.MODULE.bazel files next to this one.
+exports_files(["native/Cargo.lock"])

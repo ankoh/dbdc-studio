@@ -1,0 +1,81 @@
+name: Renovate
+
+# Instructions can be found here:
+# https://github.com/renovatebot/github-action
+
+on:
+    workflow_dispatch:
+        inputs:
+            logLevel:
+                description: 'Override default log level'
+                required: false
+                default: 'info'
+                type: string
+            overrideSchedule:
+                description: 'Override all schedules'
+                required: false
+                default: 'false'
+                type: string
+
+    issues:
+        types: [edited]
+
+    pull_request:
+        types: [edited]
+
+    # Run renovate every 4 hours (7, 11, 15, 19, 23, 3 CEST)
+    schedule:
+        - cron: '0 1,5,9,13,17,21 * * *'
+
+jobs:
+    renovate:
+        name: 'Renovate'
+        runs-on: ubuntu-latest
+        # Renovate edits the dashboard and its pull requests itself. Only react to edits of people, and
+        # keep the concurrency on the job, so that skipped runs do not cancel the one in progress.
+        if: |
+            github.event_name == 'schedule' ||
+            github.event_name == 'workflow_dispatch' ||
+            (github.event_name == 'issues' && github.event.issue.title == 'Dependency Dashboard' && github.event.sender.type != 'Bot') ||
+            (github.event_name == 'pull_request' && github.event.pull_request.user.login == 'dashql-renovate[bot]' && github.event.sender.type != 'Bot')
+        concurrency:
+            group: renovate
+            cancel-in-progress: true
+        steps:
+            - name: Get token
+              id: get_token
+              uses: tibdex/github-app-token@v2
+              with:
+                  private_key: ${{ secrets.RENOVATE_APP_PRIVATE_KEY }}
+                  app_id: ${{ secrets.RENOVATE_APP_ID }}
+
+            - uses: actions/checkout@v7
+              with:
+                  fetch-depth: 0
+
+            - name: Self-hosted Renovate
+              uses: renovatebot/github-action@acdd6bda8b035c99ce59d5675816af2aa65a1774 # v46.3.14
+              env:
+                  # Repository taken from variable to keep configuration file generic
+                  RENOVATE_REPOSITORIES: ${{ github.repository }}
+                  # Onboarding not needed for self hosted
+                  RENOVATE_ONBOARDING: 'false'
+                  # The Renovate app of DashQL, installed on this repository too (docs/misc/bootstrap_setup.md). Username for
+                  # GitHub authentication (should match GitHub App name + [bot])
+                  RENOVATE_USERNAME: 'dashql-renovate[bot]'
+                  # Git commit author used, must match GitHub App
+                  # Get user-id from https://api.github.com/users/dashql-renovate[bot]
+                  RENOVATE_GIT_AUTHOR: 'DashQL Renovate Bot <203421728+dashql-renovate[bot]@users.noreply.github.com>'
+                  # Use GitHub API to create commits (this allows for signed commits from GitHub App)
+                  RENOVATE_PLATFORM_COMMIT: 'true'
+                  # Allow the bazel-module manager to regenerate MODULE.bazel.lock
+                  RENOVATE_ALLOWED_UNSAFE_EXECUTIONS: '["bazelModDeps"]'
+                  # Allow postUpgradeTasks to refresh MODULE.bazel.lock, pin the Playwright browsers and repin the Rust crates
+                  RENOVATE_ALLOWED_POST_UPGRADE_COMMANDS: '["^python3 scripts/update_bazel_hashes\.py bazel/playwright\.bzl$","^bazel mod deps --lockfile_mode=update$","^bash scripts/repin_crates\.sh$"]'
+                  # Override schedule if set
+                  RENOVATE_FORCE: ${{ github.event.inputs.overrideSchedule == 'true' && '{''schedule'':null}' || '' }}
+                  # Renovate logging
+                  LOG_LEVEL: ${{ inputs.logLevel || 'info' }}
+              with:
+                  configurationFile: .github/renovate.json
+                  token: '${{ steps.get_token.outputs.token }}'

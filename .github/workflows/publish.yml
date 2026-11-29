@@ -1,0 +1,253 @@
+name: Publish
+
+on:
+    workflow_call:
+        inputs:
+            commit:
+                required: true
+                type: string
+            channel:
+                description: >-
+                    The release channel of the desktop release: stable, latest or dev. It is the channel of the version
+                    of the build (bazel/versioning.bzl)
+                required: true
+                type: string
+            publish_latest_pages:
+                description: Deploy dbdc.studio
+                required: false
+                type: boolean
+                default: true
+            publish_stable_pages:
+                description: Deploy stable.dbdc.studio
+                required: false
+                type: boolean
+                default: false
+            publish_dev_pages:
+                description: Deploy dev.dbdc.studio
+                required: false
+                type: boolean
+                default: false
+            publish_coverage_pages:
+                description: Deploy coverage.dbdc.studio, the report of coverage.yml of the same run
+                required: false
+                type: boolean
+                default: false
+            publish_desktop_release:
+                description: Publish the desktop release of the channel to get.dbdc.studio
+                required: false
+                type: boolean
+                default: true
+            tip_branch:
+                description: >-
+                    Publish only while the commit is the tip of this branch (main or dev), empty for a tag. dev is a
+                    pointer that can move back: its feed follows the last push, never an older build that finishes later
+                required: false
+                type: string
+                default: ''
+
+# Overlapping publishes wait for each other: a cancelled publish would mark the run of a good commit as cancelled
+concurrency:
+    group: ${{ github.workflow }}
+    queue: max
+
+jobs:
+    tip:
+        name: Gate the tip of the branch
+        # An older push must not overwrite a newer one, not even when its build finishes later or is re-run
+        runs-on: ubuntu-26.04
+        permissions:
+            contents: read
+        outputs:
+            publish: ${{ steps.check.outputs.publish }}
+        steps:
+            - name: Compare the commit with the tip of the branch
+              id: check
+              env:
+                  GH_TOKEN: ${{ github.token }}
+                  COMMIT: ${{ inputs.commit }}
+                  TIP_BRANCH: ${{ inputs.tip_branch }}
+              run: |
+                  if [[ -z "${TIP_BRANCH}" ]]; then
+                      echo "publish=true" >> "${GITHUB_OUTPUT}"
+                      exit 0
+                  fi
+                  TIP="$(gh api "repos/${GITHUB_REPOSITORY}/commits/${TIP_BRANCH}" --jq .sha)"
+                  echo "tip of ${TIP_BRANCH}: ${TIP}, this commit: ${COMMIT}"
+                  if [[ "${TIP}" == "${COMMIT}" ]]; then
+                      echo "publish=true" >> "${GITHUB_OUTPUT}"
+                  else
+                      echo "publish=false" >> "${GITHUB_OUTPUT}"
+                  fi
+
+    desktop_release:
+        name: Desktop Release
+        needs: [tip]
+        if: needs.tip.outputs.publish == 'true' && inputs.publish_desktop_release
+        runs-on: ubuntu-26.04
+        permissions:
+            contents: read
+        steps:
+            - uses: actions/checkout@v7
+              with:
+                  ref: ${{ inputs.commit || github.sha }}
+                  fetch-depth: 0
+
+            - uses: actions/download-artifact@v8
+              with:
+                  name: dbdc_studio_macos_native
+                  path: ${{ runner.temp }}/artifacts/native
+
+            - uses: ./.github/actions/install-build-dependencies
+
+            - name: Setup Bazel
+              uses: ./.github/actions/setup-bazel
+              with:
+                  bazel-mtls-ca: ${{ secrets.BAZEL_CACHE_MTLS_CA }}
+                  bazel-mtls-client-cert: ${{ secrets.BAZEL_CACHE_MTLS_CLIENT_CERT }}
+                  bazel-mtls-client-key: ${{ secrets.BAZEL_CACHE_MTLS_CLIENT_KEY }}
+
+            - name: Publish the desktop release to R2
+              shell: bash
+              env:
+                  DBDC_STUDIO_GET_R2_ENDPOINT: ${{ secrets.R2_DBDC_STUDIO_GET_ENDPOINT }}
+                  DBDC_STUDIO_GET_R2_ACCESS_KEY_ID: ${{ secrets.R2_DBDC_STUDIO_GET_ACCESS_KEY_ID }}
+                  DBDC_STUDIO_GET_R2_SECRET_ACCESS_KEY: ${{ secrets.R2_DBDC_STUDIO_GET_SECRET_ACCESS_KEY }}
+                  CHANNEL: ${{ inputs.channel }}
+              run: |
+                  # The updater reads channels/<channel>/macos/latest.json. An unsigned build has no feed and is not
+                  # published
+                  PACKAGE="${{ runner.temp }}/artifacts/native"
+                  if [[ ! -f "$PACKAGE/latest.json" ]]; then
+                      echo "::error::the macOS package has no feed, it was not signed"
+                      exit 1
+                  fi
+                  bazel run --config=release //tools/pack:pack -- publish \
+                      --channel "${CHANNEL}" \
+                      --source-dir "${{ github.workspace }}" \
+                      --tauri-package-dir "${PACKAGE}"
+
+            - name: Remove expired desktop releases from R2
+              shell: bash
+              env:
+                  DBDC_STUDIO_GET_R2_ENDPOINT: ${{ secrets.R2_DBDC_STUDIO_GET_ENDPOINT }}
+                  DBDC_STUDIO_GET_R2_ACCESS_KEY_ID: ${{ secrets.R2_DBDC_STUDIO_GET_ACCESS_KEY_ID }}
+                  DBDC_STUDIO_GET_R2_SECRET_ACCESS_KEY: ${{ secrets.R2_DBDC_STUDIO_GET_SECRET_ACCESS_KEY }}
+              run: |
+                  bazel run --config=release //tools/pack:pack -- vacuum \
+                      --keep-stable 100 \
+                      --keep-latest 10 \
+                      --keep-dev 10
+
+    pages_deploy:
+        name: dbdc.studio
+        needs: [tip]
+        if: needs.tip.outputs.publish == 'true' && inputs.publish_latest_pages
+        runs-on: ubuntu-26.04
+        permissions:
+            contents: read
+            deployments: write
+        environment:
+            name: cloudflare-pages
+            url: ${{ steps.deployment.outputs.deployment-url }}
+        steps:
+            - uses: actions/download-artifact@v8
+              with:
+                  name: dbdc_studio_app_pages
+                  path: ${{ runner.temp }}/artifacts/pages
+
+            - name: Deploy prebuilt web app
+              id: deployment
+              uses: cloudflare/wrangler-action@v4
+              with:
+                  apiToken: ${{ secrets.PAGES_DBDC_STUDIO_API_TOKEN }}
+                  accountId: ${{ secrets.PAGES_DBDC_STUDIO_ACCOUNT_ID }}
+                  workingDirectory: ${{ runner.temp }}
+                  packageManager: npm
+                  command: pages deploy ${{ runner.temp }}/artifacts/pages --project-name=dbdc-studio --branch=main --commit-hash=${{ inputs.commit }}
+                  gitHubToken: ${{ secrets.GITHUB_TOKEN }}
+
+    stable_pages_deploy:
+        name: stable.dbdc.studio
+        needs: [tip]
+        if: needs.tip.outputs.publish == 'true' && inputs.publish_stable_pages
+        runs-on: ubuntu-26.04
+        permissions:
+            contents: read
+            deployments: write
+        environment:
+            name: cloudflare-pages-stable
+            url: ${{ steps.deployment.outputs.deployment-url }}
+        steps:
+            - uses: actions/download-artifact@v8
+              with:
+                  name: dbdc_studio_app_pages
+                  path: ${{ runner.temp }}/artifacts/pages
+
+            - name: Deploy prebuilt web app
+              id: deployment
+              uses: cloudflare/wrangler-action@v4
+              with:
+                  apiToken: ${{ secrets.PAGES_DBDC_STUDIO_API_TOKEN }}
+                  accountId: ${{ secrets.PAGES_DBDC_STUDIO_ACCOUNT_ID }}
+                  workingDirectory: ${{ runner.temp }}
+                  packageManager: npm
+                  command: pages deploy ${{ runner.temp }}/artifacts/pages --project-name=dbdc-studio-stable --branch=main --commit-hash=${{ inputs.commit }}
+                  gitHubToken: ${{ secrets.GITHUB_TOKEN }}
+
+    dev_pages_deploy:
+        name: dev.dbdc.studio
+        needs: [tip]
+        if: needs.tip.outputs.publish == 'true' && inputs.publish_dev_pages
+        runs-on: ubuntu-26.04
+        permissions:
+            contents: read
+            deployments: write
+        environment:
+            name: cloudflare-pages-dev
+            url: ${{ steps.deployment.outputs.deployment-url }}
+        steps:
+            - uses: actions/download-artifact@v8
+              with:
+                  name: dbdc_studio_app_pages
+                  path: ${{ runner.temp }}/artifacts/pages
+
+            - name: Deploy prebuilt web app
+              id: deployment
+              uses: cloudflare/wrangler-action@v4
+              with:
+                  apiToken: ${{ secrets.PAGES_DBDC_STUDIO_API_TOKEN }}
+                  accountId: ${{ secrets.PAGES_DBDC_STUDIO_ACCOUNT_ID }}
+                  workingDirectory: ${{ runner.temp }}
+                  packageManager: npm
+                  command: pages deploy ${{ runner.temp }}/artifacts/pages --project-name=dbdc-studio-dev --branch=main --commit-hash=${{ inputs.commit }}
+                  gitHubToken: ${{ secrets.GITHUB_TOKEN }}
+
+    coverage_pages_deploy:
+        name: coverage.dbdc.studio
+        needs: [tip]
+        if: needs.tip.outputs.publish == 'true' && inputs.publish_coverage_pages
+        runs-on: ubuntu-26.04
+        # Like the coverage job: without a report the last good page stays, and the publish does not fail
+        continue-on-error: true
+        permissions:
+            contents: read
+            deployments: write
+        environment:
+            name: cloudflare-pages-coverage
+            url: ${{ steps.deployment.outputs.deployment-url }}
+        steps:
+            - uses: actions/download-artifact@v8
+              with:
+                  name: coverage_site
+                  path: ${{ runner.temp }}/artifacts/coverage
+
+            - name: Deploy the coverage report
+              id: deployment
+              uses: cloudflare/wrangler-action@v4
+              with:
+                  apiToken: ${{ secrets.PAGES_DBDC_STUDIO_API_TOKEN }}
+                  accountId: ${{ secrets.PAGES_DBDC_STUDIO_ACCOUNT_ID }}
+                  workingDirectory: ${{ runner.temp }}
+                  packageManager: npm
+                  command: pages deploy ${{ runner.temp }}/artifacts/coverage --project-name=dbdc-studio-coverage --branch=main --commit-hash=${{ inputs.commit }}
+                  gitHubToken: ${{ secrets.GITHUB_TOKEN }}

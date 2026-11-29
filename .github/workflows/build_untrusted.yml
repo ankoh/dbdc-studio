@@ -1,0 +1,57 @@
+name: Build
+
+# Pull requests: no secrets, no remote cache
+
+on:
+    workflow_call:
+        inputs:
+            commit:
+                required: true
+                type: string
+
+jobs:
+    linux_fastbuild:
+        name: Linux Fastbuild
+        runs-on: ubuntu-26.04
+        steps:
+            - uses: actions/checkout@v7
+              with:
+                  fetch-depth: 0
+                  ref: ${{ inputs.commit || github.sha }}
+
+            - uses: ./.github/actions/setup-ubuntu-mirror
+
+            - uses: ./.github/actions/install-build-dependencies
+
+            # Every browser suite runs here, also the one in WebKit
+            - uses: ./.github/actions/install-webkit-libraries
+
+            - name: Setup GitHub credentials
+              uses: ./.github/actions/setup-github-credentials
+
+            - name: Setup Bazel
+              uses: bazel-contrib/setup-bazel@0.19.2
+              with:
+                  bazelisk-cache: true
+                  repository-cache: true
+                  disk-cache: false
+                  bazelrc: |
+                      common --credential_helper=github.com=${{ runner.temp }}/bazel-github-credentials
+                      test --local_test_jobs=2
+
+            - name: Verify Bazel lockfile
+              shell: bash
+              run: bazel mod deps --lockfile_mode=error
+
+            - name: Build Everything
+              shell: bash
+              run: bazel build --config=fastbuild //packages/... //tools/...
+
+            - name: Test Everything
+              shell: bash
+              run: |
+                bazel test --config=fastbuild \
+                    --build_tests_only \
+                    --test_output=errors \
+                    --test_summary=detailed \
+                    //...

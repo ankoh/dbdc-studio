@@ -1,0 +1,141 @@
+name: Linux
+
+# The Linux jobs of a build config, called by build_trusted.yml once with fastbuild and once with release. One job builds
+# everything into the remote cache, then the tests without a browser and a job per browser run on its outputs.
+
+on:
+    workflow_call:
+        inputs:
+            commit:
+                required: true
+                type: string
+            config:
+                description: The Bazel config, fastbuild or release
+                required: true
+                type: string
+            describe:
+                description: The output of `git describe` of the commit, DBDC_STUDIO_GIT_DESCRIBE (bazel/versioning.bzl)
+                required: true
+                type: string
+            channel:
+                description: The release channel of the run, DBDC_STUDIO_CHANNEL (bazel/versioning.bzl)
+                required: false
+                type: string
+                default: ''
+
+env:
+    DBDC_STUDIO_GIT_DESCRIBE: ${{ inputs.describe }}
+    DBDC_STUDIO_CHANNEL: ${{ inputs.channel }}
+
+jobs:
+    build:
+        name: Build
+        runs-on: ubuntu-26.04
+        steps:
+            - uses: actions/checkout@v7
+              with:
+                  fetch-depth: 0
+                  ref: ${{ inputs.commit }}
+
+            - uses: ./.github/actions/setup-ubuntu-mirror
+
+            - uses: ./.github/actions/install-build-dependencies
+
+            - name: Setup Bazel
+              uses: ./.github/actions/setup-bazel
+              with:
+                  bazel-mtls-ca: ${{ secrets.BAZEL_CACHE_MTLS_CA }}
+                  bazel-mtls-client-cert: ${{ secrets.BAZEL_CACHE_MTLS_CLIENT_CERT }}
+                  bazel-mtls-client-key: ${{ secrets.BAZEL_CACHE_MTLS_CLIENT_KEY }}
+
+            - name: Check lockfiles
+              if: inputs.config == 'fastbuild'
+              shell: bash
+              run: |
+                bazel mod deps --lockfile_mode=error
+                git diff --exit-code -- bazel/crates
+
+            # Builds the tests too, the test jobs find their outputs in the remote cache
+            - name: Build Everything
+              shell: bash
+              run: bazel build --config=${{ inputs.config }} //packages/... //tools/...
+
+            # Kept as long as the desktop packages: a failed deploy of publish.yml can be re-run days later and takes
+            # everything from this run
+            - uses: actions/upload-artifact@v7
+              if: inputs.config == 'release'
+              with:
+                name: dbdc_studio_app_pages
+                path: ./bazel-bin/packages/dbdc-studio-app/pages_deploy/
+                if-no-files-found: error
+                retention-days: 7
+
+    test:
+        name: Test
+        runs-on: ubuntu-26.04
+        needs: [build]
+        steps:
+            - uses: actions/checkout@v7
+              with:
+                  fetch-depth: 0
+                  ref: ${{ inputs.commit }}
+
+            - uses: ./.github/actions/setup-ubuntu-mirror
+
+            - uses: ./.github/actions/install-build-dependencies
+
+            - name: Setup Bazel
+              uses: ./.github/actions/setup-bazel
+              with:
+                  bazel-mtls-ca: ${{ secrets.BAZEL_CACHE_MTLS_CA }}
+                  bazel-mtls-client-cert: ${{ secrets.BAZEL_CACHE_MTLS_CLIENT_CERT }}
+                  bazel-mtls-client-key: ${{ secrets.BAZEL_CACHE_MTLS_CLIENT_KEY }}
+
+            - name: Test Everything
+              shell: bash
+              run: |
+                # Every test but the browser suites, which run in the browser jobs. A browser suite has its browser as
+                # a tag (bazel/browser_test.bzl).
+                bazel test --config=${{ inputs.config }} \
+                    --build_tests_only \
+                    --test_output=errors \
+                    --test_summary=detailed \
+                    --test_tag_filters=-chromium,-firefox,-webkit \
+                    //...
+
+    browser:
+        name: Test in ${{ matrix.browser }}
+        runs-on: ubuntu-26.04
+        needs: [build]
+        strategy:
+            fail-fast: false
+            matrix:
+                browser: [chromium, firefox, webkit]
+        steps:
+            - uses: actions/checkout@v7
+              with:
+                  fetch-depth: 0
+                  ref: ${{ inputs.commit }}
+
+            - uses: ./.github/actions/setup-ubuntu-mirror
+
+            # Chromium and Firefox find their libraries on the runner image, WebKit links some more
+            - uses: ./.github/actions/install-webkit-libraries
+              if: matrix.browser == 'webkit'
+
+            - name: Setup Bazel
+              uses: ./.github/actions/setup-bazel
+              with:
+                  bazel-mtls-ca: ${{ secrets.BAZEL_CACHE_MTLS_CA }}
+                  bazel-mtls-client-cert: ${{ secrets.BAZEL_CACHE_MTLS_CLIENT_CERT }}
+                  bazel-mtls-client-key: ${{ secrets.BAZEL_CACHE_MTLS_CLIENT_KEY }}
+
+            - name: Test in ${{ matrix.browser }}
+              shell: bash
+              run: |
+                bazel test --config=${{ inputs.config }} \
+                    --build_tests_only \
+                    --test_output=errors \
+                    --test_summary=detailed \
+                    --test_tag_filters=${{ matrix.browser }} \
+                    //packages/...

@@ -1,0 +1,15 @@
+# The placeholder icon of DBDC Studio, made by generate_icon.py
+
+# The icon of the macOS bundle, scripts/package_macos.sh of the native host
+filegroup(
+    name = "icon_icns_source",
+    srcs = ["app_icon.icns"],
+    visibility = ["//packages/dbdc-studio-native:__pkg__"],
+)
+
+# The window icon of the native host, `bundle.icon` of packages/dbdc-studio-native/tauri.conf.json
+filegroup(
+    name = "icon_png_source",
+    srcs = ["icon_512x512.png"],
+    visibility = ["//packages/dbdc-studio-native:__pkg__"],
+)

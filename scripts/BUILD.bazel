@@ -1,0 +1,8 @@
+load("@rules_shell//shell:sh_binary.bzl", "sh_binary")
+
+# Re-resolve the crate universe of bazel/crates/native.MODULE.bazel and rewrite its Cargo.lock.
+# Usage: bazel run //scripts:repin_crates [-- [full | <crate>@<version>]]
+sh_binary(
+    name = "repin_crates",
+    srcs = ["repin_crates.sh"],
+)

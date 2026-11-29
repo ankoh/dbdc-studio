@@ -1,0 +1,43 @@
+# COOP and COEP isolate a top-level page in every browser, the embedded Hyper needs SharedArrayBuffer. Document-
+# Isolation-Policy also isolates a page that another site embeds in an iframe (Chromium 137+). The same headers as the
+# dev server and the native host, see ../dashql/docs/design/document_isolation_policy.md.
+/*
+  Cross-Origin-Embedder-Policy: require-corp
+  Cross-Origin-Opener-Policy: same-origin
+  Document-Isolation-Policy: isolate-and-require-corp
+
+# A worker takes the Content-Security-Policy of its script response, the <meta> policy of the page does not reach it.
+# The HyperDB worker imports its engine from a blob: URL.
+/static/js/*
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval' blob:; worker-src 'self' blob:; connect-src 'self' blob: data: http: https: ws: wss:
+
+# Vite fingerprints the files of these folders, their URLs change with their contents
+/static/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/static/css/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/static/js/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/static/wasm/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# The pages build compresses all WebAssembly with Brotli (precompressWasm in vite.config.tpl.ts) and keeps the `.br`
+# suffix. The browser decompresses it before fetch() and WebAssembly.instantiateStreaming() see it.
+/static/wasm/*.br
+  Content-Encoding: br
+  Content-Type: application/wasm
+
+# hyperdb-wasm ships its module compressed, Vite inserts the content hash before the .br
+/static/assets/hyperdb-wasm.wasm.*.br
+  Content-Encoding: br
+  Content-Type: application/wasm
+
+# Entrypoints must be revalidated before reuse.
+/
+  Cache-Control: public, max-age=0, must-revalidate
+
+/index.html
+  Cache-Control: public, max-age=0, must-revalidate

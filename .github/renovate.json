@@ -1,0 +1,160 @@
+{
+    "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+    "extends": [
+        "config:recommended"
+    ],
+    "timezone": "Europe/Berlin",
+    "baseBranchPatterns": [
+        "main"
+    ],
+    "rangeStrategy": "bump",
+    "automergeStrategy": "rebase",
+    "postUpdateOptions": [
+        "pnpmDedupe"
+    ],
+    "prConcurrentLimit": 10,
+    "prHourlyLimit": 2,
+    "minimumReleaseAge": "3 days",
+    "labels": [
+        "dependencies"
+    ],
+    "npm": {
+        "labels": [
+            "dependencies",
+            "javascript"
+        ]
+    },
+    "packageRules": [
+        {
+            "description": "The DashQL packages move together, @akohn/dashql-react takes @akohn/dashql as a peer of the same exact version. They follow the dist-tag latest of DashQL.",
+            "groupName": "dashql",
+            "automerge": false,
+            "matchPackageNames": [
+                "@akohn/dashql",
+                "@akohn/dashql-react"
+            ],
+            "followTag": "latest",
+            "minimumReleaseAge": null
+        },
+        {
+            "description": "hyperdb-wasm follows the dev builds that DashQL pins (its dist-tag latest is older). It joins the group of the DashQL packages.",
+            "groupName": "dashql",
+            "automerge": false,
+            "matchPackageNames": [
+                "hyperdb-wasm"
+            ],
+            "followTag": "dev",
+            "minimumReleaseAge": null
+        },
+        {
+            "description": "The browsers of the browser tests must be the builds that playwright-core lists in its browsers.json.",
+            "matchPackageNames": [
+                "playwright-core"
+            ],
+            "postUpgradeTasks": {
+                "commands": [
+                    "python3 scripts/update_bazel_hashes.py bazel/playwright.bzl"
+                ],
+                "fileFilters": [
+                    "bazel/playwright.bzl"
+                ],
+                "executionMode": "branch"
+            }
+        },
+        {
+            "description": "Rust crates declared with crate.spec in bazel/crates/*.MODULE.bazel. bazel mod deps re-resolves their Cargo.lock files, which have to be committed along with MODULE.bazel.lock.",
+            "matchManagers": [
+                "bazel-module"
+            ],
+            "matchDepTypes": [
+                "crate_spec"
+            ],
+            "labels": [
+                "dependencies",
+                "rust"
+            ],
+            "postUpgradeTasks": {
+                "commands": [
+                    "bash scripts/repin_crates.sh"
+                ],
+                "installTools": {
+                    "bazelisk": {}
+                },
+                "fileFilters": [
+                    "bazel/crates/*/Cargo.lock",
+                    "MODULE.bazel.lock"
+                ],
+                "executionMode": "branch"
+            }
+        },
+        {
+            "description": "Kept in step with DashQL, which holds rules_rust below 0.71 (see its renovate.json).",
+            "matchManagers": [
+                "bazel-module"
+            ],
+            "matchPackageNames": [
+                "rules_rust",
+                "rules_rust_wasm_bindgen"
+            ],
+            "groupName": "rules_rust",
+            "allowedVersions": "<0.71.0"
+        },
+        {
+            "description": "TypeScript 7 is the native compiler without the JS compiler API that typescript-eslint (peer typescript <6.1) and typescript-plugin-css-modules build on.",
+            "matchManagers": [
+                "npm"
+            ],
+            "matchPackageNames": [
+                "typescript"
+            ],
+            "allowedVersions": "<7.0.0"
+        },
+        {
+            "groupName": "tokio",
+            "automerge": false,
+            "matchPackageNames": [
+                "/^tokio.*/"
+            ]
+        },
+        {
+            "groupName": "serde",
+            "automerge": false,
+            "matchPackageNames": [
+                "serde",
+                "serde_json",
+                "serde_with"
+            ]
+        },
+        {
+            "groupName": "linter",
+            "automerge": false,
+            "matchPackageNames": [
+                "/.*eslint.*/"
+            ]
+        },
+        {
+            "groupName": "type definitions",
+            "automerge": false,
+            "matchPackageNames": [
+                "/^@types/.*/",
+                "!/^@types/react.*/"
+            ]
+        },
+        {
+            "groupName": "arrow",
+            "automerge": false,
+            "matchPackageNames": [
+                "arrow",
+                "/^arrow-.*/"
+            ]
+        },
+        {
+            "groupName": "vite",
+            "automerge": false,
+            "matchPackageNames": [
+                "vite",
+                "/^@vitejs/.*/"
+            ]
+        }
+    ]
+}

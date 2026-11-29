@@ -1,0 +1,80 @@
+name: Coverage
+
+on:
+    workflow_call:
+        inputs:
+            commit:
+                required: true
+                type: string
+
+jobs:
+    linux_coverage:
+        name: Linux Coverage
+        runs-on: ubuntu-26.04
+        continue-on-error: true
+        steps:
+            - uses: actions/checkout@v7
+              with:
+                  fetch-depth: 0
+                  ref: ${{ inputs.commit || github.sha }}
+
+            - uses: ./.github/actions/setup-ubuntu-mirror
+
+            - uses: ./.github/actions/install-build-dependencies
+
+            # llvm-cov and llvm-profdata for the Rust coverage, genhtml of lcov for the report
+            - name: Install coverage tools
+              shell: bash
+              run: sudo apt-get install -y llvm lcov
+
+            - name: Setup Bazel
+              uses: ./.github/actions/setup-bazel
+              with:
+                  bazel-mtls-ca: ${{ secrets.BAZEL_CACHE_MTLS_CA }}
+                  bazel-mtls-client-cert: ${{ secrets.BAZEL_CACHE_MTLS_CLIENT_CERT }}
+                  bazel-mtls-client-key: ${{ secrets.BAZEL_CACHE_MTLS_CLIENT_KEY }}
+
+            - name: Coverage of the release tool
+              shell: bash
+              run: |
+                bazel coverage --config=fastbuild \
+                    --combined_report=lcov \
+                    --instrumentation_filter="//tools/pack[/:]" \
+                    //tools/pack/...
+                cp "$(bazel info output_path)/_coverage/_coverage_report.dat" /tmp/lcov_rust.dat
+
+            - name: Coverage of the app
+              shell: bash
+              run: |
+                bazel test --config=fastbuild --test_output=errors //packages/dbdc-studio-app:coverage_chromium
+                cp bazel-testlogs/packages/dbdc-studio-app/coverage_chromium/test.outputs/coverage.dat /tmp/lcov_app.dat
+                {
+                    echo '```text'
+                    cat bazel-testlogs/packages/dbdc-studio-app/coverage_chromium/test.outputs/coverage_summary.txt
+                    echo '```'
+                } >> "$GITHUB_STEP_SUMMARY"
+
+            - name: Render the coverage report
+              shell: bash
+              env:
+                  COMMIT: ${{ inputs.commit }}
+              run: |
+                LCOV_FILES=(/tmp/lcov_app.dat)
+                if [[ -s /tmp/lcov_rust.dat ]]; then LCOV_FILES+=(/tmp/lcov_rust.dat); fi
+                genhtml "${LCOV_FILES[@]}" \
+                    --output-directory /tmp/coverage_site \
+                    --title "DBDC Studio ${COMMIT::7}" \
+                    --prefix "$PWD" \
+                    --hierarchical \
+                    --no-function-coverage
+                cp /tmp/lcov_app.dat /tmp/coverage_site/lcov_app.info
+                bazel run --config=fastbuild //tools/pack:pack -- coverage-badge \
+                    "${LCOV_FILES[@]}" \
+                    --output /tmp/coverage_site/badge.svg
+                printf '/badge.svg\n  Cache-Control: no-cache\n' > /tmp/coverage_site/_headers
+
+            - uses: actions/upload-artifact@v7
+              with:
+                  name: coverage_site
+                  path: /tmp/coverage_site/
+                  retention-days: 7

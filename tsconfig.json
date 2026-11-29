@@ -1,0 +1,22 @@
+{
+    "compilerOptions": {
+        "target": "ESNext",
+        "module": "ESNext",
+        "moduleResolution": "bundler",
+        "resolveJsonModule": true,
+        "sourceMap": true,
+        "noImplicitAny": true,
+        "isolatedModules": true,
+        "strict": true,
+        "jsx": "react-jsx",
+        "types": ["node", "vite/client"],
+        "lib": ["es2022", "dom"],
+        "allowJs": true,
+        "skipLibCheck": true
+    },
+    "include": [
+        "packages/dbdc-studio-app/src/**/*",
+        "packages/dbdc-studio-app/types/*.d.ts"
+    ],
+    "exclude": ["node_modules"]
+}

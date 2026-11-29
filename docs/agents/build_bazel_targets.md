@@ -1,0 +1,44 @@
+# Building, Testing, and Verifying with Bazel
+
+**All building, testing, and verification is done through Bazel targets.** Do not invoke `npx tsc`, `vite`,
+`pnpm run …`, `cargo build` or `cargo test` directly. `pnpm install` is the exception: it updates `pnpm-lock.yaml`,
+which Bazel reads (`npm_translate_lock` in `MODULE.bazel`).
+
+```bash
+bazel build //...                                        # everything; the macOS targets are skipped on Linux
+bazel test //... --test_tag_filters=-chromium,-firefox,-webkit   # the tests without a browser
+bazel test //packages/dbdc-studio-app:all                # the app, browser tests included
+pnpm dev                                                 # the dev server on http://localhost:9003 under ibazel
+```
+
+## Targets
+
+| Target | Purpose |
+|---|---|
+| `//packages/dbdc-studio-app:pages` | The web app for Cloudflare Pages (`pages_deploy/`) |
+| `//packages/dbdc-studio-app:native_bundle` | The web app as the renderer of the native host (`native_deploy/`) |
+| `//packages/dbdc-studio-app:dev` | The Vite dev server, run by `pnpm dev` |
+| `//packages/dbdc-studio-app:tsc` | The type check of the app |
+| `//packages/dbdc-studio-app:eslint_test` | ESLint of the app, `--max-warnings=0` |
+| `//packages/dbdc-studio-app:test_chromium`, `:test_firefox`, `:test_webkit` | The proof page in a browser: the DashQL core analyzes SQL and the embedded Hyper answers a query |
+| `//packages/dbdc-studio-app:coverage_chromium` | The line coverage of the app sources (manual), for coverage.dbdc.studio |
+| `//packages/dbdc-studio-native:app` | The native host (Tauri, macOS only) |
+| `//packages/dbdc-studio-native:run` | The native host with the native bundle |
+| `//packages/dbdc-studio-native:run_dev` | The native host on the dev server of `pnpm dev` |
+| `//packages/dbdc-studio-native:mac_package` | The universal macOS package in `dist/native/`, signed and notarized with `CSC_NAME` and `APPLE_API_*`, see `docs/misc/build_signing.md` |
+| `//tools/pack:pack` | The release tool: `publish` uploads the macOS package and the update manifests to get.dbdc.studio, `vacuum` removes expired releases, `coverage-badge` renders the coverage badge |
+| `//bazel:eslint_fix` | ESLint with `--fix` on the workspace |
+
+`mac_package`, `run`, `run_dev` and `pack` produce their outputs when they run: use `bazel run`.
+
+## Versions
+
+`bazel/versioning.bzl` turns `git describe --tags --long` into `@dbdc_studio_version//:version.env`. A tagged commit
+is the version of the tag, any other build a prerelease of the next patch named after its channel
+(`DBDC_STUDIO_CHANNEL`: `latest` for main, `dev` for dev, `stable` for tags), e.g. `0.0.1-latest.12.g1a2b3c4d`. CI
+describes the commit once per run and passes `DBDC_STUDIO_GIT_DESCRIBE` to every job.
+
+## The dev server
+
+`pnpm dev` runs `//packages/dbdc-studio-app:dev` under ibazel in an output base of its own
+(`~/.cache/bazel/dbdc-studio-dev`), so it doesn't invalidate the analysis cache of other builds.

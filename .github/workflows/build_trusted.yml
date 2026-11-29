@@ -1,0 +1,201 @@
+name: Build
+
+on:
+    workflow_call:
+        inputs:
+            commit:
+                required: true
+                type: string
+            signed:
+                required: false
+                type: boolean
+                default: false
+            upload_native_packages:
+                description: Upload the macOS package for the desktop release
+                required: false
+                type: boolean
+                default: true
+            channel:
+                description: The release channel of the run (latest, dev or stable), it names the version (bazel/versioning.bzl), empty when not published
+                required: false
+                type: string
+                default: ''
+
+# The channel names the version of the build in every job that runs Bazel (bazel/versioning.bzl)
+env:
+    DBDC_STUDIO_CHANNEL: ${{ inputs.channel }}
+
+jobs:
+    # The version of the run, determined once: every job that runs Bazel gets the output of `git describe` of the commit
+    # in DBDC_STUDIO_GIT_DESCRIBE (bazel/versioning.bzl). A tag that arrives while the run is going would otherwise give
+    # the pages and the desktop package different versions. The repository needs a tag v<major>.<minor>.<patch>.
+    version:
+        name: Version
+        runs-on: ubuntu-26.04
+        outputs:
+            describe: ${{ steps.describe.outputs.describe }}
+        steps:
+            - uses: actions/checkout@v7
+              with:
+                  fetch-depth: 0
+                  ref: ${{ inputs.commit || github.sha }}
+
+            - name: Describe the commit
+              id: describe
+              shell: bash
+              run: |
+                  set -euo pipefail
+                  DESCRIBE="$(git describe --tags --long)"
+                  echo "${DESCRIBE}"
+                  echo "describe=${DESCRIBE}" >> "${GITHUB_OUTPUT}"
+
+    # The Linux jobs of a config: a build, then the tests without a browser and the browser suites, see build_linux.yml
+    fastbuild:
+        name: Fastbuild
+        needs: [version]
+        uses: ./.github/workflows/build_linux.yml
+        with:
+            commit: ${{ inputs.commit || github.sha }}
+            config: fastbuild
+            describe: ${{ needs.version.outputs.describe }}
+            channel: ${{ inputs.channel }}
+        secrets: inherit
+
+    release:
+        name: Release
+        needs: [version]
+        uses: ./.github/workflows/build_linux.yml
+        with:
+            commit: ${{ inputs.commit || github.sha }}
+            config: release
+            describe: ${{ needs.version.outputs.describe }}
+            channel: ${{ inputs.channel }}
+        secrets: inherit
+
+    # The required checks of main: one per config, it passes when every job of the config passed
+    linux_fastbuild:
+        name: Linux Fastbuild
+        if: always()
+        needs: [fastbuild]
+        runs-on: ubuntu-26.04
+        steps:
+            - name: Check the jobs of fastbuild
+              run: test "${{ needs.fastbuild.result }}" = success
+
+    linux_release:
+        name: Linux Release
+        if: always()
+        needs: [release]
+        runs-on: ubuntu-26.04
+        steps:
+            - name: Check the jobs of release
+              run: test "${{ needs.release.result }}" = success
+
+    # The native host, a universal binary. Tauri signs with an identity of a keychain: the p12 goes into a keychain of
+    # the run first. Only a signed build has the feed of the updater, it is signed with its own key
+    macos_native:
+        name: macOS Native universal
+        runs-on: macos-26
+        needs: [version]
+        env:
+            DBDC_STUDIO_GIT_DESCRIBE: ${{ needs.version.outputs.describe }}
+        steps:
+            - uses: actions/checkout@v7
+              with:
+                  fetch-depth: 0
+                  ref: ${{ inputs.commit || github.sha }}
+
+            - name: Setup Bazel
+              uses: ./.github/actions/setup-bazel
+              with:
+                  bazel-mtls-ca: ${{ secrets.BAZEL_CACHE_MTLS_CA }}
+                  bazel-mtls-client-cert: ${{ secrets.BAZEL_CACHE_MTLS_CLIENT_CERT }}
+                  bazel-mtls-client-key: ${{ secrets.BAZEL_CACHE_MTLS_CLIENT_KEY }}
+
+            - name: Test the native host
+              shell: bash
+              run: |
+                bazel test --config=release \
+                    --test_output=errors \
+                    //packages/dbdc-studio-native/...
+
+            - name: Import the Developer ID certificate
+              if: inputs.signed
+              shell: bash
+              env:
+                  CSC_LINK: ${{ secrets.MACOS_DEVELOPER_ID_APPLICATION_BASE64 }}
+                  CSC_KEY_PASSWORD: ${{ secrets.MACOS_DEVELOPER_ID_APPLICATION_SECRET }}
+              run: |
+                  set -euo pipefail
+                  KEYCHAIN="${RUNNER_TEMP}/dbdc-studio-signing.keychain-db"
+                  KEYCHAIN_PASSWORD="$(openssl rand -hex 24)"
+                  CERTIFICATE="${RUNNER_TEMP}/developer_id.p12"
+                  printf '%s' "${CSC_LINK}" | base64 --decode > "${CERTIFICATE}"
+                  security create-keychain -p "${KEYCHAIN_PASSWORD}" "${KEYCHAIN}"
+                  security set-keychain-settings -lut 21600 "${KEYCHAIN}"
+                  security unlock-keychain -p "${KEYCHAIN_PASSWORD}" "${KEYCHAIN}"
+                  security import "${CERTIFICATE}" -k "${KEYCHAIN}" -P "${CSC_KEY_PASSWORD}" -T /usr/bin/codesign
+                  rm "${CERTIFICATE}"
+                  # codesign uses the key without asking
+                  security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "${KEYCHAIN_PASSWORD}" "${KEYCHAIN}" > /dev/null
+                  # The keychain of the run first, the others stay searchable
+                  security list-keychains -d user -s "${KEYCHAIN}" $(security list-keychains -d user | tr -d '"')
+                  IDENTITY="$(security find-identity -v -p codesigning "${KEYCHAIN}" | awk -F'"' '/Developer ID Application/ { print $2; exit }')"
+                  if [[ -z "${IDENTITY}" ]]; then
+                      echo "the certificate of MACOS_DEVELOPER_ID_APPLICATION_BASE64 has no Developer ID Application identity" >&2
+                      exit 1
+                  fi
+                  echo "CSC_NAME=${IDENTITY}" >> "${GITHUB_ENV}"
+                  echo "DBDC_STUDIO_SIGNING_KEYCHAIN=${KEYCHAIN}" >> "${GITHUB_ENV}"
+
+            - name: Build the macOS package
+              shell: bash
+              env:
+                  APPLE_API_ISSUER: ${{ inputs.signed && secrets.MACOS_STORE_ISSUER_ID || '' }}
+                  APPLE_API_KEY_ID: ${{ inputs.signed && secrets.MACOS_STORE_KEY_ID || '' }}
+                  APPLE_API_KEY_CONTENT: ${{ inputs.signed && secrets.MACOS_STORE_KEY || '' }}
+                  MACOS_UPDATE_SIGNING_KEY: ${{ inputs.signed && secrets.MACOS_UPDATE_SIGNING_KEY || '' }}
+                  MACOS_UPDATE_SIGNING_SECRET: ${{ inputs.signed && secrets.MACOS_UPDATE_SIGNING_SECRET || '' }}
+              run: |
+                  if [[ -n "$APPLE_API_KEY_CONTENT" ]]; then
+                      APPLE_API_KEY="${{ runner.temp }}/AuthKey_${APPLE_API_KEY_ID}.p8"
+                      printf '%s' "$APPLE_API_KEY_CONTENT" > "$APPLE_API_KEY"
+                      export APPLE_API_KEY
+                  fi
+                  bazel run --config=release \
+                      --run_env=CSC_NAME \
+                      --run_env=APPLE_API_ISSUER \
+                      --run_env=APPLE_API_KEY_ID \
+                      --run_env=APPLE_API_KEY \
+                      --run_env=MACOS_UPDATE_SIGNING_KEY \
+                      --run_env=MACOS_UPDATE_SIGNING_SECRET \
+                      //packages/dbdc-studio-native:mac_package
+                  if [[ -n "${CSC_NAME:-}" ]]; then
+                      for APP in ./dist/native/*.app; do
+                          codesign --verify --strict --deep "${APP}"
+                          spctl --assess --type execute "${APP}"
+                      done
+                  fi
+
+            - name: Remove the keychain
+              if: always() && inputs.signed
+              shell: bash
+              run: |
+                  if [[ -n "${DBDC_STUDIO_SIGNING_KEYCHAIN:-}" ]]; then
+                      security delete-keychain "${DBDC_STUDIO_SIGNING_KEYCHAIN}"
+                  fi
+
+            # The folder of the app stays: the dmg and the archives hold it
+            - name: Upload the macOS package
+              if: inputs.upload_native_packages
+              uses: actions/upload-artifact@v7
+              with:
+                name: dbdc_studio_macos_native
+                path: |
+                  ./dist/native/*.dmg
+                  ./dist/native/*.zip
+                  ./dist/native/*.app.tar.gz
+                  ./dist/native/*.app.tar.gz.sig
+                  ./dist/native/latest.json
+                if-no-files-found: error
+                retention-days: 7

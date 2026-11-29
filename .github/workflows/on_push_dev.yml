@@ -1,0 +1,36 @@
+name: Dev
+
+# dev is a pointer, not a branch to merge: push any commit to it to deploy that commit to dev.dbdc.studio,
+# git push -f origin <commit>:dev
+on:
+    push:
+        branches:
+            - 'dev'
+
+jobs:
+    build:
+        name: Build
+        uses: ./.github/workflows/build_trusted.yml
+        with:
+            commit: ${{ github.sha }}
+            channel: dev
+            signed: true
+        secrets: inherit
+
+    publish:
+        name: Publish
+        uses: ./.github/workflows/publish.yml
+        with:
+            commit: ${{ github.sha }}
+            # The desktop app of the channel dev: channels/dev/macos/latest.json of get.dbdc.studio
+            channel: dev
+            # Only the commit that dev points to: the feed follows the last push, also back to an older commit
+            tip_branch: dev
+            publish_latest_pages: false
+            publish_dev_pages: true
+        needs:
+            - build
+        secrets: inherit
+        permissions:
+            contents: read
+            deployments: write

@@ -1,0 +1,80 @@
+name: 'Setup Bazel'
+description: 'Setup Bazel with trusted CI defaults'
+
+inputs:
+  bazel-mtls-ca:
+    description: 'Base64-encoded CA certificate (PEM) for verifying the cache server'
+    required: true
+  bazel-mtls-client-cert:
+    description: 'Base64-encoded client certificate (PEM) for mTLS authentication'
+    required: true
+  bazel-mtls-client-key:
+    description: 'Base64-encoded client private key (PEM) for mTLS authentication'
+    required: true
+
+runs:
+  using: "composite"
+  steps:
+    - name: Write mTLS certificates
+      shell: bash
+      run: |
+        mkdir -p "${{ runner.temp }}/bazel-mtls"
+        chmod 700 "${{ runner.temp }}/bazel-mtls"
+        echo "${{ inputs.bazel-mtls-ca }}" | base64 -d > "${{ runner.temp }}/bazel-mtls/ca.crt"
+        echo "${{ inputs.bazel-mtls-client-cert }}" | base64 -d > "${{ runner.temp }}/bazel-mtls/client.crt"
+        echo "${{ inputs.bazel-mtls-client-key }}" | base64 -d > "${{ runner.temp }}/bazel-mtls/client.key"
+        chmod 600 "${{ runner.temp }}/bazel-mtls/ca.crt"
+        chmod 600 "${{ runner.temp }}/bazel-mtls/client.crt"
+        chmod 600 "${{ runner.temp }}/bazel-mtls/client.key"
+
+    - name: Setup GitHub credentials
+      uses: ./.github/actions/setup-github-credentials
+
+    - name: Setup Bazel
+      uses: bazel-contrib/setup-bazel@0.19.2
+      with:
+        bazelisk-cache: true
+        repository-cache: true
+        disk-cache: false
+        bazelrc: |
+          # Authenticated downloads from github.com
+          common --credential_helper=github.com=${{ runner.temp }}/bazel-github-credentials
+
+          # Remote caching
+          # The cache server of DashQL, shared with dbdc-studio (docs/misc/build_bazel_cache.md)
+          common --remote_cache=grpcs://bazel-cache.dashql.app:9092
+          common --remote_timeout=30m
+          common --remote_max_connections=8
+          common --remote_retries=5
+          common --remote_cache_compression=true
+          common --remote_download_outputs=toplevel
+          common --tls_certificate=${{ runner.temp }}/bazel-mtls/ca.crt
+          common --tls_client_certificate=${{ runner.temp }}/bazel-mtls/client.crt
+          common --tls_client_key=${{ runner.temp }}/bazel-mtls/client.key
+
+          # Exclude npm package extraction, lifecycle, and symlink tree actions from remote cache.
+          # NpmPackageExtract re-extracts from the local repository cache (fast).
+          # NpmLifecycleHook outputs may contain nested relative symlinks (for example,
+          # macOS framework bundles) that are not restored reliably from remote cache.
+          # UnresolvedSymlink creates node_modules symlinks (trivially fast).
+          build --modify_execution_info=NpmPackageExtract=+no-remote-cache
+          build --modify_execution_info=NpmLifecycleHook=+no-remote-cache
+          build --modify_execution_info=UnresolvedSymlink=+no-remote-cache
+
+          # Exclude local copies from remote cache
+          build --modify_execution_info=CopyFile=+no-remote-cache
+
+          # Build metadata
+          build --build_metadata=REPO_URL=https://github.com/${{ github.repository }}
+          build --build_metadata=COMMIT_SHA=${{ github.sha }}
+          build --build_metadata=BRANCH_NAME=${{ github.ref_name }}
+
+          # Two test targets at a time on the 4 vCPUs of a runner. The suites start workers, browsers and embedded
+          # Hyper instances of their own, and four targets at once timed tests out
+          test --local_test_jobs=2
+
+          # Bazel profiles
+          build --noslim_profile
+          build --experimental_profile_include_target_label
+          build --experimental_profile_include_primary_output
+

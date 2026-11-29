@@ -1,0 +1,22 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "DBDC Studio",
+  "identifier": "studio.dbdc",
+  "build": {
+    "frontendDist": "frontend_stub"
+  },
+  "app": {
+    "withGlobalTauri": false,
+    "windows": [],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": false,
+    "icon": [
+      "../../misc/logo/icon_512x512.png",
+      "../../misc/logo/app_icon.icns"
+    ]
+  }
+}

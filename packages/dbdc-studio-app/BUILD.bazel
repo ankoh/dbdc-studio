@@ -1,0 +1,239 @@
+load("@aspect_bazel_lib//lib:copy_to_bin.bzl", "copy_to_bin")
+load("@aspect_bazel_lib//lib:copy_to_directory.bzl", "copy_to_directory")
+load("@aspect_rules_js//js:defs.bzl", "js_run_devserver")
+load("@aspect_rules_ts//ts:defs.bzl", "ts_project")
+load("@npm//:typescript/package_json.bzl", typescript_bin = "bin")
+load("@npm//:vite/package_json.bzl", vite_bin = "bin")
+load("//bazel:browser_test.bzl", "browser_test")
+load("//bazel:eslint.bzl", "eslint_test")
+
+# The config of Vite with the version of the build
+genrule(
+    name = "vite_config",
+    srcs = [
+        "vite.config.tpl.ts",
+        "@dbdc_studio_version//:version.env",
+        "//:package.json",
+    ],
+    outs = ["vite.config.generated.mts"],
+    cmd = """
+        VERSION=$$(awk -F= '$$1=="DBDC_STUDIO_VERSION_TEXT"{print $$2}' "$(location @dbdc_studio_version//:version.env)")
+        COMMIT=$$(awk -F= '$$1=="DBDC_STUDIO_VERSION_COMMIT"{print $$2}' "$(location @dbdc_studio_version//:version.env)")
+        HYPERDB_WASM_VERSION=$$(awk -F'"' '/"hyperdb-wasm"/{print $$4; exit}' "$(location //:package.json)")
+
+        sed -e "s|@@DBDC_STUDIO_VERSION@@|$${VERSION}|g" \\
+            -e "s|@@DBDC_STUDIO_COMMIT@@|$${COMMIT}|g" \\
+            -e "s|@@HYPERDB_WASM_VERSION@@|$${HYPERDB_WASM_VERSION}|g" \\
+            $(location vite.config.tpl.ts) > $@
+    """,
+)
+
+copy_to_bin(
+    name = "srcs",
+    srcs = glob([
+        "src/**/*.css",
+        "src/**/*.ts",
+        "src/**/*.tsx",
+        "src/**/*.js",
+        "entrypoints/*.html",
+        "_headers",
+        "static/**/*.html",
+        "static/config.json",
+    ]),
+)
+
+typescript_bin.tsc_binary(
+    name = "_tsc_bin",
+    visibility = ["//visibility:private"],
+)
+
+# The type check of the sources
+ts_project(
+    name = "tsc",
+    srcs = glob([
+        "src/**/*.ts",
+        "src/**/*.tsx",
+        "src/**/*.js",
+        "types/**/*.d.ts",
+    ]),
+    allow_js = True,
+    no_emit = True,
+    tsc = ":_tsc_bin",
+    tsc_worker = ":_tsc_bin",
+    tsconfig = "tsconfig.bazel.json",
+    validate = False,
+    validator = ":_tsc_bin",
+    deps = ["//:node_modules"],
+)
+
+_VITE_DEPS = [
+    ":srcs",
+    ":vite_config",
+    "//:node_modules/@akohn/dashql",
+    "//:node_modules/@akohn/dashql-react",
+    "//:node_modules/@vitejs/plugin-react",
+    "//:node_modules/apache-arrow",
+    "//:node_modules/hyperdb-wasm",
+    "//:node_modules/react",
+    "//:node_modules/react-dom",
+    "//:node_modules/vite",
+    "//:node_modules/vite-plugin-checker",
+]
+
+# The renderer of the native host, served by it from the loopback, see //packages/dbdc-studio-native
+vite_bin.vite(
+    name = "native",
+    srcs = _VITE_DEPS,
+    args = [
+        "build",
+        "--config",
+        "vite.config.generated.mts",
+        "--mode",
+        "native",
+        "--outDir",
+        "../native",
+    ],
+    chdir = package_name(),
+    out_dirs = ["native"],
+)
+
+copy_to_directory(
+    name = "native_bundle",
+    srcs = [
+        ":native",
+        "static/config.json",
+        "//:NOTICE",
+    ],
+    out = "native_deploy",
+    replace_prefixes = {
+        "native": "",
+        "NOTICE": "NOTICE",
+        "packages/dbdc-studio-app/static/config.json": "static/config.json",
+    },
+    visibility = ["//visibility:public"],
+)
+
+vite_bin.vite(
+    name = "pages_vite",
+    srcs = _VITE_DEPS,
+    args = [
+        "build",
+        "--config",
+        "vite.config.generated.mts",
+        "--mode",
+        "pages",
+        "--outDir",
+        "../pages",
+    ],
+    chdir = package_name(),
+    out_dirs = ["pages"],
+)
+
+# The site of Cloudflare Pages: dbdc.studio, stable.dbdc.studio and dev.dbdc.studio, see .github/workflows/publish.yml
+copy_to_directory(
+    name = "pages",
+    srcs = [
+        ":pages_vite",
+        "//:NOTICE",
+        "_headers",
+        "static/404.html",
+        "static/config.json",
+    ],
+    out = "pages_deploy",
+    replace_prefixes = {
+        "pages": "",
+        "NOTICE": "NOTICE",
+        "packages/dbdc-studio-app/_headers": "_headers",
+        "packages/dbdc-studio-app/static": "static",
+    },
+    visibility = ["//visibility:public"],
+)
+
+# The pages bundle unminified and with source maps, the bundle of :coverage_chromium
+vite_bin.vite(
+    name = "coverage_pages_vite",
+    srcs = _VITE_DEPS,
+    args = [
+        "build",
+        "--config",
+        "vite.config.generated.mts",
+        "--mode",
+        "coverage",
+        "--outDir",
+        "../coverage_pages",
+    ],
+    chdir = package_name(),
+    out_dirs = ["coverage_pages"],
+)
+
+copy_to_directory(
+    name = "coverage_pages",
+    srcs = [
+        ":coverage_pages_vite",
+        "_headers",
+        "static/config.json",
+    ],
+    out = "coverage_pages_deploy",
+    replace_prefixes = {
+        "coverage_pages": "",
+        "packages/dbdc-studio-app/_headers": "_headers",
+        "packages/dbdc-studio-app/static": "static",
+    },
+)
+
+copy_to_bin(
+    name = "browser_test_files",
+    srcs = [
+        "test/browser_coverage.mjs",
+        "test/static_server.mjs",
+    ],
+)
+
+[
+    browser_test(
+        name = "test_" + browser,
+        browser = browser,
+        bundle = ":pages",
+        data = [":browser_test_files"],
+        entry_point = "test/browser_test_driver.mjs",
+    )
+    for browser in [
+        "chromium",
+        "firefox",
+        "webkit",
+    ]
+]
+
+# Line coverage of the app sources in Chromium, published at https://coverage.dbdc.studio. Writes coverage.dat (LCOV)
+# and coverage_summary.txt to the undeclared test outputs.
+browser_test(
+    name = "coverage_chromium",
+    browser = "chromium",
+    bundle = ":coverage_pages",
+    data = [":browser_test_files"],
+    entry_point = "test/browser_test_driver.mjs",
+    env = {"DBDC_STUDIO_BROWSER_COVERAGE": "1"},
+    tags = ["manual"],
+)
+
+vite_bin.vite_binary(
+    name = "_vite_bin",
+    visibility = ["//visibility:private"],
+)
+
+# The dev server on http://localhost:9003: `pnpm dev`, which runs it under ibazel in an output base of its own
+js_run_devserver(
+    name = "dev",
+    args = [
+        "--config",
+        "vite.config.generated.mts",
+    ],
+    chdir = package_name(),
+    data = _VITE_DEPS + glob(["types/**/*.d.ts"]) + [
+        "tsconfig.bazel.json",
+        "//:node_modules",
+    ],
+    tool = ":_vite_bin",
+)
+
+eslint_test()

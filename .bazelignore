@@ -1,0 +1,4 @@
+node_modules
+packages/dbdc-studio-app/node_modules
+packages/dbdc-studio-native/node_modules
+.claude
