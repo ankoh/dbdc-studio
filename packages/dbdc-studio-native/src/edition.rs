@@ -4,8 +4,9 @@
 //! scripts/package_macos.sh), its own port and with it its own origin and storage, and its own data folder. Both editions
 //! run side by side.
 //!
-//! The ports differ from the ones of DashQL (47823, 47824 for DashQL Dev), so that DBDC Studio and DashQL run side by
-//! side as well.
+//! The ports are far from the ones of DashQL (47823, 47824 for DashQL Dev), so that DBDC Studio and DashQL run side by
+//! side as well, and below 49152: the ephemeral ports of macOS start there, an outgoing connection could hold a fixed
+//! port above it. The port keys the storage of the app (its origin), never change it after a release.
 //!
 //! The edition follows from the channel of the version in the bundle, the first prerelease identifier
 //! (bazel/versioning.bzl): `0.0.21-dev.125.gabc1234` is DBDC Studio Dev. The bare binary of Bazel has no bundle and is
@@ -44,8 +45,8 @@ impl Edition {
     /// The port of the origin. It keys the storage of the edition, so it never changes
     pub fn port(self) -> u16 {
         match self {
-            Edition::Regular => 47825,
-            Edition::Dev => 47826,
+            Edition::Regular => 43170,
+            Edition::Dev => 43171,
         }
     }
 
@@ -74,8 +75,8 @@ mod tests {
 
     #[test]
     fn the_editions_run_side_by_side() {
-        assert_eq!(Edition::Regular.port(), 47825);
-        assert_eq!(Edition::Dev.port(), 47826);
+        assert_eq!(Edition::Regular.port(), 43170);
+        assert_eq!(Edition::Dev.port(), 43171);
         assert_ne!(Edition::Dev.port(), Edition::Regular.port());
         assert_ne!(Edition::Dev.name(), Edition::Regular.name());
         // The bare binary of the tests has no bundle

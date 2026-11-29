@@ -1,4 +1,4 @@
-//! The loopback server of the app: `https://127.0.0.1:47825`, a certificate made at every launch, the files of the
+//! The loopback server of the app: `https://127.0.0.1:43170`, a certificate made at every launch, the files of the
 //! bundle and nothing else.
 //!
 //! The server binds before any window exists, so a taken port ends the start. It answers `GET` and `HEAD` with files
@@ -25,7 +25,7 @@ pub fn port() -> u16 {
     crate::edition::Edition::current().port()
 }
 
-/// The origin of the app, `https://127.0.0.1:47825` (DBDC Studio Dev on 47826)
+/// The origin of the app, `https://127.0.0.1:43170` (DBDC Studio Dev on 43171)
 pub fn origin() -> &'static str {
     static ORIGIN: LazyLock<String> = LazyLock::new(|| format!("https://{}", authority()));
     &ORIGIN
@@ -294,7 +294,7 @@ fn status(code: StatusCode, text: &'static str) -> Response<Full<Bytes>> {
     with_headers(response)
 }
 
-/// Is the request for the origin? Absolute-form targets and `Host` must name `127.0.0.1:47825`
+/// Is the request for the origin? Absolute-form targets and `Host` must name `127.0.0.1:43170`
 fn is_for_origin<B>(request: &Request<B>) -> bool {
     if let Some(target) = request.uri().authority() {
         if target.as_str() != authority() {
@@ -398,10 +398,10 @@ mod tests {
     #[test]
     fn checks_the_authority() {
         let request = |host: &str| Request::builder().uri("/index.html").header(HOST, host).body(()).unwrap();
-        assert!(is_for_origin(&request("127.0.0.1:47825")));
-        assert!(!is_for_origin(&request("localhost:47825")));
+        assert!(is_for_origin(&request("127.0.0.1:43170")));
+        assert!(!is_for_origin(&request("localhost:43170")));
         assert!(!is_for_origin(&request("127.0.0.1")));
-        assert!(!is_for_origin(&request("evil.example:47825")));
+        assert!(!is_for_origin(&request("evil.example:43170")));
         let absolute = Request::builder().uri("https://evil.example/").header(HOST, authority()).body(()).unwrap();
         assert!(!is_for_origin(&absolute));
         let missing = Request::builder().uri("/").body(()).unwrap();

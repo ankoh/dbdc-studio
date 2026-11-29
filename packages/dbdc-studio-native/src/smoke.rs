@@ -202,7 +202,7 @@ mod tests {
     #[test]
     fn the_script_names_the_origin() {
         let script = script(origin());
-        assert!(script.contains("\"https://127.0.0.1:47825\""));
+        assert!(script.contains("\"https://127.0.0.1:43170\""));
         assert!(script.contains("hyperdb-check"));
         assert!(script.contains("startup.report"));
     }

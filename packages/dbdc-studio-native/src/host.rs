@@ -21,7 +21,7 @@ pub struct HostState {
     pub smoke: Option<smoke::SmokeTest>,
 }
 
-/// The origin of a URL as the page sees it, `https://127.0.0.1:47825`
+/// The origin of a URL as the page sees it, `https://127.0.0.1:43170`
 pub fn origin_of(url: &tauri::Url) -> String {
     url.origin().ascii_serialization()
 }
@@ -130,10 +130,10 @@ mod tests {
     #[test]
     fn origins_are_scheme_host_and_port() {
         let origin = |url: &str| origin_of(&url.parse().unwrap());
-        assert_eq!(origin("https://127.0.0.1:47825/index.html?a=1"), crate::server::origin());
-        assert_eq!(origin("https://127.0.0.1:47825"), crate::server::origin());
-        assert_ne!(origin("https://localhost:47825/"), crate::server::origin());
-        assert_ne!(origin("http://127.0.0.1:47825/"), crate::server::origin());
+        assert_eq!(origin("https://127.0.0.1:43170/index.html?a=1"), crate::server::origin());
+        assert_eq!(origin("https://127.0.0.1:43170"), crate::server::origin());
+        assert_ne!(origin("https://localhost:43170/"), crate::server::origin());
+        assert_ne!(origin("http://127.0.0.1:43170/"), crate::server::origin());
         assert_eq!(origin("http://localhost:9003/"), "http://localhost:9003");
         assert_eq!(origin("about:blank"), "null");
     }

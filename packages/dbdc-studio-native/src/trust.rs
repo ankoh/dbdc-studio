@@ -246,7 +246,7 @@ mod tests {
 
     const TRUST: &str = "NSURLAuthenticationMethodServerTrust";
     // The port of DBDC Studio, the bare binary of the tests has no bundle
-    const PORT: i64 = 47825;
+    const PORT: i64 = 43170;
 
     #[test]
     fn accepts_only_the_pinned_certificate_of_the_origin() {

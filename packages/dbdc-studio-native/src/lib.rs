@@ -1,6 +1,6 @@
 //! The native host of DBDC Studio for macOS, a trimmed copy of the Tauri host of DashQL (packages/dashql-tauri).
 //!
-//! The app serves its bundle from `https://127.0.0.1:47825` (DBDC Studio Dev from 47826, src/edition.rs) with a
+//! The app serves its bundle from `https://127.0.0.1:43170` (DBDC Studio Dev from 43171, src/edition.rs) with a
 //! certificate made at this launch, pins that certificate in the web view, and answers the page through one command,
 //! `host`. The custom scheme of Tauri is no option: WKWebView exposes no `SharedArrayBuffer` to it, and the embedded
 //! Hyper needs one (../dashql/docs/design/tauri_origin.md). The start goes:
@@ -381,11 +381,11 @@ mod tests {
         let origins = vec![server::origin().to_string()];
         let may = |url: &str| may_navigate(&url.parse().unwrap(), &origins);
         assert!(may("about:blank"));
-        assert!(may("https://127.0.0.1:47825/"));
-        assert!(may("https://127.0.0.1:47825/index.html#/x"));
-        assert!(!may("https://127.0.0.1:47826/"));
-        assert!(!may("https://localhost:47825/"));
-        assert!(!may("http://127.0.0.1:47825/"));
+        assert!(may("https://127.0.0.1:43170/"));
+        assert!(may("https://127.0.0.1:43170/index.html#/x"));
+        assert!(!may("https://127.0.0.1:43171/"));
+        assert!(!may("https://localhost:43170/"));
+        assert!(!may("http://127.0.0.1:43170/"));
         assert!(!may("https://dbdc.studio/"));
         assert!(!may("about:srcdoc"));
     }

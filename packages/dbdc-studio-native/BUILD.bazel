@@ -1,4 +1,4 @@
-# The native host of DBDC Studio for macOS, on Tauri. It serves the bundle of the app from https://127.0.0.1:47825
+# The native host of DBDC Studio for macOS, on Tauri. It serves the bundle of the app from https://127.0.0.1:43170
 # with a certificate made at every launch and pinned in the web view (src/lib.rs, src/trust.rs), and answers the page
 # through one command, `host`.
 #
@@ -149,7 +149,7 @@ sh_test(
         ":app",
         "//packages/dbdc-studio-app:native_bundle",
     ],
-    # The app binds port 47825, the tests that run it run alone
+    # The app binds port 43170, the tests that run it run alone
     tags = [
         "exclusive",
         "no-sandbox",

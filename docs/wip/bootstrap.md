@@ -31,7 +31,7 @@ The scaffold is in place, verified locally on Linux. Open: the external setup an
 
 - `packages/dbdc-studio-app`: the proof page, the DashQL core analyzes SQL and hyperdb-wasm answers `SELECT 42`. Its
   browser tests pass in Chromium, Firefox and WebKit.
-- `packages/dbdc-studio-native`: the Tauri host for macOS on loopback HTTPS with a pinned certificate (port 47825).
+- `packages/dbdc-studio-native`: the Tauri host for macOS on loopback HTTPS with a pinned certificate (port 43170).
   Not yet built on a Mac. The update key is still to be generated (`docs/misc/build_signing.md`).
 - `tools/pack`: publishes the macOS releases to get.dbdc.studio (R2 bucket `dbdc-studio-get`).
 - `.github/workflows`: ported from DashQL without the core Wasm, npm, Electron and agent jobs.
