@@ -30,12 +30,13 @@ DashQL; the names are those of the workflows.
 | `R2_DBDC_STUDIO_GET_ENDPOINT` | `https://<account>.r2.cloudflarestorage.com` | Cloudflare R2 |
 | `R2_DBDC_STUDIO_GET_ACCESS_KEY_ID` | S3 token of the bucket | Cloudflare R2 |
 | `R2_DBDC_STUDIO_GET_SECRET_ACCESS_KEY` | S3 token of the bucket | Cloudflare R2 |
-| `RENOVATE_APP_ID` | the Renovate app of DashQL | same as DashQL |
-| `RENOVATE_APP_PRIVATE_KEY` | its private key | same as DashQL |
+| `RENOVATE_APP_ID` | the App ID of the GitHub App `dbdc-renovate` | GitHub |
+| `RENOVATE_APP_PRIVATE_KEY` | a private key of the app (`.pem`) | GitHub |
 
-- [ ] Renovate: install the GitHub App `dashql-renovate` on `ankoh/dbdc-studio` too. `renovate.yml` uses its identity
-      (`dashql-renovate[bot]`, user id 203421728). With an app of its own, change `RENOVATE_USERNAME`,
-      `RENOVATE_GIT_AUTHOR` and the login in the `if` of the job.
+- [x] Renovate: the private GitHub App `dbdc-renovate`, installed on `ankoh/dbdc-studio` only. `renovate.yml` uses its
+      identity, `dbdc-renovate[bot]` with the user id 362663299. Its permissions are those that Renovate documents for
+      self-hosting: Administration read, Checks, Commit statuses, Contents, Issues, Pull requests and Workflows
+      read/write, Dependabot alerts read.
 
 ## Cloudflare
 

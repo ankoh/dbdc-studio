@@ -37,7 +37,7 @@ jobs:
             github.event_name == 'schedule' ||
             github.event_name == 'workflow_dispatch' ||
             (github.event_name == 'issues' && github.event.issue.title == 'Dependency Dashboard' && github.event.sender.type != 'Bot') ||
-            (github.event_name == 'pull_request' && github.event.pull_request.user.login == 'dashql-renovate[bot]' && github.event.sender.type != 'Bot')
+            (github.event_name == 'pull_request' && github.event.pull_request.user.login == 'dbdc-renovate[bot]' && github.event.sender.type != 'Bot')
         concurrency:
             group: renovate
             cancel-in-progress: true
@@ -60,12 +60,12 @@ jobs:
                   RENOVATE_REPOSITORIES: ${{ github.repository }}
                   # Onboarding not needed for self hosted
                   RENOVATE_ONBOARDING: 'false'
-                  # The Renovate app of DashQL, installed on this repository too (docs/misc/bootstrap_setup.md). Username for
-                  # GitHub authentication (should match GitHub App name + [bot])
-                  RENOVATE_USERNAME: 'dashql-renovate[bot]'
+                  # The GitHub App dbdc-renovate (docs/misc/bootstrap_setup.md). Username for GitHub authentication (should
+                  # match GitHub App name + [bot])
+                  RENOVATE_USERNAME: 'dbdc-renovate[bot]'
                   # Git commit author used, must match GitHub App
-                  # Get user-id from https://api.github.com/users/dashql-renovate[bot]
-                  RENOVATE_GIT_AUTHOR: 'DashQL Renovate Bot <203421728+dashql-renovate[bot]@users.noreply.github.com>'
+                  # Get user-id from https://api.github.com/users/dbdc-renovate[bot]
+                  RENOVATE_GIT_AUTHOR: 'DBDC Renovate Bot <362663299+dbdc-renovate[bot]@users.noreply.github.com>'
                   # Use GitHub API to create commits (this allows for signed commits from GitHub App)
                   RENOVATE_PLATFORM_COMMIT: 'true'
                   # Allow the bazel-module manager to regenerate MODULE.bazel.lock
