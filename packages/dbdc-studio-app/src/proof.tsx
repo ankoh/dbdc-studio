@@ -127,7 +127,7 @@ export function ProofPage(): React.ReactElement {
     return (
         <main>
             <header>
-                <h1>DBDC Studio</h1>
+                <h1>Database.com Studio</h1>
                 <p className="muted">
                     {__DBDC_STUDIO_VERSION__} · {__DBDC_STUDIO_GIT_COMMIT__} · {__DBDC_STUDIO_NATIVE__ ? 'native' : 'web'} ·
                     crossOriginIsolated={String(globalThis.crossOriginIsolated)}
