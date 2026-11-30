@@ -14,7 +14,7 @@ import * as arrow from 'apache-arrow';
 import { prepareHyperArrowInsert } from '@akohn/dashql/platform/hyperdb/hyperdb_arrow_insert';
 import { HyperDB, type HyperDBConnection } from 'hyperdb-wasm';
 
-import { runRemoteQuery } from './hyper_http.js';
+import { RemoteQueryError, runRemoteQuery, type RemoteQueryErrorDetails } from './hyper_http.js';
 
 import engineUrl from '@dbdc-studio/hyperdb-wasm-js?url';
 import workerUrl from '@dbdc-studio/hyperdb-wasm-worker?url';
@@ -32,6 +32,7 @@ export interface EmbedState {
     rowCount?: number;
     columns?: string[];
     error?: string;
+    errorDetails?: RemoteQueryErrorDetails;
 }
 
 declare global {
@@ -143,6 +144,33 @@ class EmbedView {
         this.status.hidden = text === '';
     }
 
+    /// The details of a failed request below the error: what was sent, the status, the readable headers and the body
+    showErrorDetails(details: RemoteQueryErrorDetails, stage: string) {
+        const rows: [string, string][] = [['stage', stage], ['request', details.request]];
+        if (details.status !== undefined) rows.push(['status', details.status]);
+        rows.push(...details.sent);
+        for (const [name, value] of details.headers ?? []) rows.push([`header ${name}`, value]);
+        const box = el('details', 'error_details');
+        box.open = true;
+        box.append(el('summary', undefined, 'Details'));
+        const table = el('table', 'error_table');
+        for (const [key, value] of rows) {
+            const tr = table.insertRow();
+            tr.append(el('th', undefined, key));
+            tr.insertCell().textContent = value;
+        }
+        box.append(table);
+        if (details.body !== undefined && details.body !== '') {
+            box.append(el('div', 'error_label', 'Response body'), el('pre', 'error_body', details.body));
+        } else if (details.status !== undefined) {
+            box.append(el('div', 'error_label', 'The response has no body.'));
+        }
+        if (details.status !== undefined && (details.headers ?? []).length <= 1) {
+            box.append(el('div', 'error_label', 'Data Cloud exposes no other headers to the page (Access-Control-Expose-Headers).'));
+        }
+        this.body.replaceChildren(box);
+    }
+
     showTable(table: arrow.Table, sort: { column: number; descending: boolean } | null, onSort: (column: number) => void) {
         const view = el('table', 'result');
         const head = view.createTHead().insertRow();
@@ -247,12 +275,15 @@ async function main() {
         publish({ phase: 'failed', error: 'not cross-origin isolated' });
         return;
     }
+    let stage = 'starting';
     try {
+        stage = 'running the query on Database.com';
         view.setStatus('Running on Database.com…');
         publish({ phase: 'running' });
         const started = performance.now();
         const remote = await runRemoteQuery({ ...credentials, database: link.database, sql: link.sql });
         const remoteMs = performance.now() - started;
+        stage = 'loading the result into the embedded Hyper';
         view.setStatus('Loading the result into Hyper…');
         publish({ phase: 'loading' });
         const result = await LocalResult.load(remote.bytes);
@@ -279,7 +310,9 @@ async function main() {
     } catch (e) {
         const message = e instanceof Error ? e.message : String(e);
         view.setStatus(message, 'error');
-        publish({ phase: 'failed', error: message });
+        const details = e instanceof RemoteQueryError ? e.details : undefined;
+        if (details !== undefined) view.showErrorDetails(details, stage);
+        publish({ phase: 'failed', error: message, errorDetails: details });
     }
 }
 

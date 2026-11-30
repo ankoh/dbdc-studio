@@ -161,3 +161,54 @@ body {
 .footer:empty {
     display: none;
 }
+
+.error_details {
+    margin: 0 14px 12px;
+    flex: 1;
+    min-width: 0;
+    overflow: auto;
+}
+
+.error_details summary {
+    cursor: pointer;
+    color: var(--embed-muted);
+    margin-bottom: 6px;
+}
+
+.error_table {
+    border-collapse: collapse;
+    font-size: 12px;
+    width: 100%;
+}
+
+.error_table th,
+.error_table td {
+    text-align: left;
+    vertical-align: top;
+    padding: 3px 8px 3px 0;
+    border-top: 1px solid var(--embed-border);
+    overflow-wrap: anywhere;
+}
+
+.error_table th {
+    white-space: nowrap;
+    color: var(--embed-muted);
+    font-weight: 500;
+}
+
+.error_label {
+    margin-top: 10px;
+    color: var(--embed-muted);
+    font-size: 12px;
+}
+
+.error_body {
+    margin: 4px 0 0;
+    padding: 8px;
+    background: var(--embed-header-bg);
+    border-radius: 4px;
+    font: 12px/1.45 'Roboto Mono', ui-monospace, monospace;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    user-select: text;
+}
