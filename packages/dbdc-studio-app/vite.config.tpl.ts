@@ -5,6 +5,7 @@ import react from '@vitejs/plugin-react';
 import { checker } from 'vite-plugin-checker';
 import * as vite from 'vite';
 import * as path from 'node:path';
+import { readFileSync } from 'node:fs';
 import { brotliCompressSync, constants as zlibConstants } from 'node:zlib';
 
 const DBDC_STUDIO_VERSION = '@@DBDC_STUDIO_VERSION@@';
@@ -137,6 +138,19 @@ export default vite.defineConfig(({ mode }) => {
         },
     };
 
+    // The app reads the config of the deployment at /static/config.json (src/config/app_config.tsx), the bundles copy it
+    // there. The dev server has no public folder, it serves the file of the sources.
+    const devConfig = {
+        name: 'dbdc-studio-dev-config',
+        apply: 'serve' as const,
+        configureServer(server: vite.ViteDevServer): void {
+            server.middlewares.use('/static/config.json', (_request, response) => {
+                response.setHeader('Content-Type', 'application/json');
+                response.end(readFileSync(path.join(rootDir, 'static/config.json')));
+            });
+        },
+    };
+
     // The dev server reads files outside of its root under /@fs, a build resolves ../src against the file of the page
     const entrypointFiles = {
         name: 'dbdc-studio-entrypoint-files',
@@ -152,6 +166,7 @@ export default vite.defineConfig(({ mode }) => {
     return {
         plugins: [
             react(),
+            devConfig,
             entrypointFiles,
             inlineScripts,
             wasmCompilation,
@@ -182,6 +197,7 @@ export default vite.defineConfig(({ mode }) => {
             rolldownOptions: {
                 input: {
                     app: path.join(entrypointsDir, 'index.html'),
+                    oauth: path.join(entrypointsDir, 'oauth.html'),
                 },
                 output: {
                     entryFileNames: 'static/js/[name].[hash].js',
@@ -208,7 +224,14 @@ export default vite.defineConfig(({ mode }) => {
             __DBDC_STUDIO_NATIVE__: JSON.stringify(isNativeBuild),
         },
         resolve: {
+            // The editor of the console and the prompt of the shell share one instance of the state and the view
+            dedupe: ['@codemirror/state', '@codemirror/view'],
             alias: [
+                // The symbol atlas of @akohn/dashql-react, the code copied from DashQL imports it by this name
+                {
+                    find: /^@akohn\/dashql-svg-symbols$/,
+                    replacement: path.join(nodeModules, '@akohn/dashql-react/dist/symbols.svg'),
+                },
                 {
                     find: /^@dbdc-studio\/hyperdb-wasm-worker\?url$/,
                     replacement: path.join(nodeModules, 'hyperdb-wasm/dist/browser_worker.js') + '?url',
@@ -220,6 +243,12 @@ export default vite.defineConfig(({ mode }) => {
                     replacement: path.join(nodeModules, 'hyperdb-wasm/dist/hyperdb-wasm.wasm.br') + '?url',
                 },
             ],
+        },
+        css: {
+            modules: {
+                localsConvention: 'camelCase',
+                generateScopedName: mode === 'development' ? '[local]_[hash:base64:5]' : '[hash:base64]',
+            },
         },
         server: {
             // Not 9002 or 9003 of DashQL (the app and dashql.org), so that both dev servers run side by side
@@ -236,7 +265,7 @@ export default vite.defineConfig(({ mode }) => {
             fs: { allow: [rootDir, nodeModules] },
         },
         optimizeDeps: {
-            include: ['react', 'react-dom'],
+            include: ['react', 'react-dom', 'react-router-dom'],
             exclude: [
                 '@akohn/dashql',
                 '@akohn/dashql-react',

@@ -1,0 +1,58 @@
+
+.page {
+    position: relative;
+    isolation: isolate;
+}
+
+.foreground {
+    position: relative;
+    z-index: 1;
+}
+
+.loading_status_indicator {
+
+}
+
+.detail_entries {
+    font-size: 0.9rem;
+    width: 100%;
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    row-gap: 8px;
+    column-gap: 24px;
+    align-items: center;
+}
+.detail_entry_value {
+    justify-self: right;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    text-wrap: nowrap;
+
+    display: flex;
+    flex-direction: row;
+    column-gap: 4px;
+}
+.detail_entry_key {
+    font-size: 0.9rem;
+    width: 240px;
+}
+
+.detail_entry_detail {
+    color: var(--color_fg_muted);
+    font-size: 0.8rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* Steps next to other content, the names take only their width */
+.detail_entries_compact .detail_entry_key {
+    width: auto;
+}
+
+.detail_error {
+    margin-top: 12px;
+    font-size: 0.85rem;
+    color: var(--color_danger_fg);
+    overflow-wrap: anywhere;
+}

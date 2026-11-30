@@ -1,0 +1,12 @@
+/* The global styles of DBDC Studio on top of the ones of DashQL (globals.css) */
+
+:root {
+    /* The colors of the series of the charts of the service pages, validated for both color schemes with the
+       validator of the dataviz skill: the teal of the flavor, then orange, purple, green and blue. The dark steps keep
+       inside the lightness band of the dark card. On the root, the sheets of the pages render in a portal. */
+    --series_1: light-dark(#00897b, #26b5a5);
+    --series_2: light-dark(#e16f24, #e16f24);
+    --series_3: light-dark(#8250df, #a475f9);
+    --series_4: light-dark(#1a7f37, #2da44e);
+    --series_5: light-dark(#0969da, #218bff);
+}

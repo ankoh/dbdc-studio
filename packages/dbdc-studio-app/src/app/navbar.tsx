@@ -1,0 +1,231 @@
+import * as React from 'react';
+import * as styles from './navbar.module.css';
+import symbols from '@akohn/dashql-svg-symbols';
+
+import { AnchorAlignment, AnchorSide } from '@akohn/dashql-react/dom/anchored_position';
+import { HoverMode, NavBarButtonWithRef } from './navbar_button.js';
+import { InternalsViewerOverlay } from '../diagnostics/internals_overlay.js';
+import { isMacDesktopHost } from '@akohn/dashql-react/dom/app_host';
+import { DASHQL_VERSION } from '../globals.js';
+import { VersionCheckIndicator } from '../diagnostics/version/version_viewer.js';
+import { VersionInfoOverlay } from '../diagnostics/version/version_viewer.js';
+import { useLogger } from '../host/logger_provider.js';
+import { useRouteContext } from './router.js';
+import { useVersionCheck } from '../host/version/version_check.js';
+import { useLocation } from 'react-router-dom';
+import { APP_BRAND, BrandLogo } from '../config/brand.js';
+import { NavRail, useNavRailWide } from './nav_rail.js';
+import { IPhoneStandIns, useWindowLayout } from './window_layout.js';
+import { useColorSchemeToggle } from '../config/color_scheme.js';
+import { useOpenGreeter } from '../workbook/workbook_creation.js';
+
+const LOG_CTX = "navbar";
+
+interface NavBarItemProps {
+    label: string;
+    icon: React.ReactNode;
+    /// The props of an anchored overlay
+    anchor: object;
+    onClick: () => void;
+    'data-testid'?: string;
+}
+
+const NavBarItem = ({ label, icon, anchor, ...props }: NavBarItemProps) => (
+    <NavBarButtonWithRef {...anchor} {...props} className={styles.tab_button} hover={HoverMode.Darken}>
+        <>
+            {icon}
+            <span className={styles.tab_button_text}>{label}</span>
+        </>
+    </NavBarButtonWithRef>
+);
+
+/// Overlays open below the bar at the top
+const OVERLAY_POSITION = { side: AnchorSide.OutsideBottom, align: AnchorAlignment.End, anchorOffset: 16 };
+
+const InternalsButton = (props: { workbookId: string | null }) => {
+    const [showInternalsViewerOverlay, setInternalsViewerOverlay] = React.useState<boolean>(false);
+
+    return (
+        <div className={styles.tab}>
+            <InternalsViewerOverlay
+                workbookId={props.workbookId}
+                isOpen={showInternalsViewerOverlay}
+                onClose={() => setInternalsViewerOverlay(false)}
+                renderAnchor={(p: object) => (
+                    <NavBarItem
+                        anchor={p}
+                        label="Client"
+                        icon={(
+                            <svg width="14px" height="14px" aria-hidden="true">
+                                <use xlinkHref={`${symbols}#device_desktop_24`} />
+                            </svg>
+                        )}
+                        onClick={() => setInternalsViewerOverlay(true)}
+                    />
+                )}
+                {...OVERLAY_POSITION}
+            />
+        </div>
+    );
+};
+
+const VersionButton = (props: { iconSize?: number }) => {
+    const [showVersionOverlay, setShowVersionOverlay] = React.useState<boolean>(false);
+    const versionCheck = useVersionCheck().status;
+
+    return (
+        <div className={styles.tab}>
+            <VersionInfoOverlay
+                isOpen={showVersionOverlay}
+                onClose={() => setShowVersionOverlay(false)}
+                renderAnchor={(p: object) => (
+                    <NavBarItem
+                        anchor={p}
+                        label={`Version ${DASHQL_VERSION}`}
+                        icon={<VersionCheckIndicator status={versionCheck} size={props.iconSize} />}
+                        onClick={() => setShowVersionOverlay(true)}
+                    />
+                )}
+                {...OVERLAY_POSITION}
+            />
+        </div>
+    );
+};
+
+/// Switches between the light and the dark color scheme, the icon shows the scheme that a click switches to
+const ColorSchemeButton = () => {
+    const [scheme, toggle] = useColorSchemeToggle();
+    const label = scheme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode';
+    return (
+        <div className={styles.tab}>
+            <NavBarButtonWithRef
+                className={styles.tab_button}
+                hover={HoverMode.Darken}
+                onClick={toggle}
+                aria-label={label}
+                title={label}
+                data-testid="color-scheme-toggle"
+            >
+                <svg width="14px" height="14px" aria-hidden="true">
+                    <use xlinkHref={`${symbols}#${scheme === 'dark' ? 'sun_16' : 'moon_16'}`} />
+                </svg>
+            </NavBarButtonWithRef>
+        </div>
+    );
+};
+
+/// The height of a wordmark in the navbar, a bit smaller than square logos to match the cap height of text
+const WORDMARK_HEIGHT = 14;
+
+const BrandIdentity = () => {
+    const flavor = APP_BRAND;
+    return (
+        <div className={styles.brand_identity} data-electron-drag-region>
+            {flavor.logo.wordmark
+                ? <BrandLogo height={WORDMARK_HEIGHT} ariaHidden />
+                : <>
+                    <BrandLogo height={24} ariaHidden />
+                    <span>{flavor.displayName}</span>
+                </>}
+        </div>
+    );
+};
+
+/// The height of a wordmark in the stripe at the top, a bit smaller than in the compact navbar
+const TOP_BAR_WORDMARK_HEIGHT = 12;
+
+/// The brand in the stripe at the top, the logo and, next to the wide rail, the name without the tagline.
+/// A square logo is a bit larger without the traffic lights of macOS next to it.
+/// A click opens the greeter.
+const TopBarBrand = (props: { mac: boolean, showName: boolean }) => {
+    const openGreeter = useOpenGreeter();
+    const flavor = APP_BRAND;
+    return (
+        <button
+            type="button"
+            className={`${styles.brand_identity} ${styles.brand_button}`}
+            aria-label={`${flavor.displayName}, new workbook`}
+            data-testid="brand-home"
+            data-electron-drag-region="false"
+            onClick={openGreeter}
+        >
+            {flavor.logo.wordmark
+                ? <BrandLogo height={TOP_BAR_WORDMARK_HEIGHT} ariaHidden />
+                : <>
+                    <BrandLogo height={props.mac ? 22 : 24} ariaHidden />
+                    {props.showName && <span>{flavor.displayName}</span>}
+                </>}
+        </button>
+    );
+};
+
+export const CompactNavBar = (props: { showInternals?: boolean }): React.ReactElement => {
+    const route = useRouteContext();
+    const navbarClass = isMacDesktopHost() ? styles.navbar_mac : styles.navbar_default;
+
+    return (
+        <header className={`${navbarClass} ${styles.navbar_overlay}`} data-electron-drag-region>
+            <BrandIdentity />
+            <div className={styles.navbar_actions}>
+                {(props.showInternals ?? true) && <InternalsButton workbookId={route.workbookId} />}
+                <VersionButton />
+                <ColorSchemeButton />
+            </div>
+        </header>
+    );
+};
+
+/// The overlays at the end of the stripe: the client, the version and the color scheme. The drawer of the workbench
+/// shows them where a compact window has no stripe (docs/design/narrow_layouts.md).
+export const NavBarActions = (props: { workbookId: string | null; className?: string }): React.ReactElement => (
+    <div className={props.className ?? styles.top_bar_actions}>
+        <InternalsButton workbookId={props.workbookId} />
+        <VersionButton iconSize={14} />
+        <ColorSchemeButton />
+    </div>
+);
+
+/// The class of the overlays of the stripe outside of it, e.g. in the header of the drawer
+export const DETACHED_NAV_BAR_ACTIONS = styles.top_bar_actions_detached;
+
+/// Stand-ins for the traffic lights of the macOS window when the browser shows the layout of the desktop app on macOS
+const TrafficLightPlaceholders = () => (
+    <div className={styles.traffic_lights} aria-hidden="true">
+        <span className={styles.traffic_light_close} />
+        <span className={styles.traffic_light_minimize} />
+        <span className={styles.traffic_light_zoom} />
+    </div>
+);
+
+/// The navbar is a rail of pages left of the page card below a dark stripe that holds the brand on the left and the overlays on the right.
+/// On the desktop app on macOS, the brand follows the traffic lights.
+/// The Window Layout setting shows them in the browser, or the status bar and the home indicator of an iPhone.
+/// The stripe comes after the page in the DOM, so that no-drag content scrolled behind it does not cut holes into its drag region, see docs/design/electron.md.
+export function NavBarContainer(props: { children: React.ReactElement }) {
+    const logger = useLogger();
+    const location = useLocation();
+    const route = useRouteContext();
+    const macHost = isMacDesktopHost();
+    const windowLayout = useWindowLayout();
+    const isMac = windowLayout === 'mac';
+    const [railWide] = useNavRailWide();
+
+    React.useEffect(() => {
+        logger.debug("Navigated to path", { "path": location.pathname }, LOG_CTX);
+    }, [location.pathname, logger]);
+
+    return (
+        <div className={railWide ? `${styles.container} ${styles.container_wide}` : styles.container}>
+            <NavRail key={0} />
+            <div key={1} className={styles.page_container}>
+                {props.children}
+            </div>
+            <header key={2} className={isMac ? `${styles.top_bar} ${styles.top_bar_mac}` : styles.top_bar} data-electron-drag-region>
+                <TopBarBrand mac={isMac} showName={railWide} />
+                <NavBarActions workbookId={route.workbookId} />
+            </header>
+            {isMac && !macHost && <TrafficLightPlaceholders />}
+            {windowLayout === 'iphone' && <IPhoneStandIns />}
+        </div>
+    );
+}

@@ -1,0 +1,80 @@
+/* The color scheme of the app follows the OS, unless the app settings pin it, see docs/design/app_theme.md */
+:root {
+    color-scheme: light dark;
+}
+:root[data-color-scheme="light"] {
+    color-scheme: light;
+}
+:root[data-color-scheme="dark"] {
+    color-scheme: dark;
+}
+
+:root {
+    font-family: var(--font_family);
+    color: var(--color_fg);
+    /* JetBrains Mono draws operators like <= or != as ligatures that read like the Unicode symbols, SQL shows what
+       is typed */
+    font-variant-ligatures: no-contextual;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+/* No focus rings unless a component asks for one, see docs/design/app_theme.md. The selector has no specificity, a rule
+   of a component wins over it. */
+:where(:focus, :focus-visible) {
+    outline: none;
+}
+
+[data-electron-drag-region]:not([data-electron-drag-region="false"]) {
+    -webkit-app-region: drag;
+}
+
+[data-electron-drag-region="false"],
+[data-electron-drag-region="false"] *,
+a,
+button,
+input,
+select,
+textarea,
+[contenteditable="true"],
+[role="button"] {
+    -webkit-app-region: no-drag;
+}
+
+button {
+    color: inherit;
+}
+
+html {
+    width: 100%;
+    height: 100%;
+    padding: 0;
+    margin: 0;
+}
+/* The body ends above the keyboard of iOS, which covers the window instead of shrinking it (viewport_keyboard.ts) */
+body {
+    position: relative;
+    width: 100%;
+    height: calc(100% - var(--keyboard_inset, 0px));
+    padding: 0;
+    margin: 0;
+    overflow: hidden;
+}
+
+#root {
+    position: absolute;
+    width: 100%;
+    height: 100%;
+    padding: 0;
+    margin: 0;
+
+    user-select: none;
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    -khtml-user-select: none;
+    -moz-user-select: none;
+    -ms-user-select: none;
+    user-select: none;
+}

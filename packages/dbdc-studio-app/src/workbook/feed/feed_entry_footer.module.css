@@ -1,0 +1,60 @@
+/* The result tabs in the entry status bar, between the expand caret and the status message */
+.tab_strip {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+}
+
+/* Follows the buttons of the vertical tabs: a bordered, grey button on hover and when selected */
+.tab {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    height: 28px;
+    width: 36px;
+    padding: 0;
+    border: 1px solid transparent;
+    border-radius: var(--border_radius);
+    background: transparent;
+    color: var(--color_fg);
+    font-family: inherit;
+    font-size: inherit;
+    cursor: pointer;
+}
+
+.tab:hover {
+    background-color: var(--color_bg_hover);
+    border-color: var(--color_border);
+}
+
+.tab_active {
+    color: var(--color_fg);
+    background-color: var(--color_bg_selected);
+    border-color: var(--color_border);
+}
+
+.tab svg {
+    flex-shrink: 0;
+}
+
+/* The visualization tab stacks a fixed-height header over a chart that must fill the rest of the
+   tab body. Without this column layout the chart's height: 100% is measured against the full body
+   (not the body minus the header), so it overflows past the bottom by exactly the header height. */
+.visualization_tab {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-height: 0;
+}
+
+.visualization_body {
+    flex: 1;
+    min-height: 0;
+}
+
+/* The visualization header blends into the chart, the status bar draws the line above it */
+.visualization_tab > :first-child {
+    border-bottom: none;
+}

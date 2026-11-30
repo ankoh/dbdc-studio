@@ -1,0 +1,126 @@
+.toast_container {
+    position: fixed;
+    bottom: 20px;
+    right: 20px;
+    z-index: 9999;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    pointer-events: none;
+    max-width: 420px;
+}
+
+.toast {
+    display: flex;
+    align-items: flex-start;
+    column-gap: 12px;
+    padding: 14px 16px;
+    border-radius: 10px;
+    box-shadow: var(--shadow_large);
+    animation: toast_slide_in 280ms cubic-bezier(0.34, 1.56, 0.64, 1);
+    pointer-events: auto;
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+}
+
+.toast_exiting {
+    animation: toast_slide_out 200ms ease-in forwards;
+}
+
+.toast_error {
+    /* The muted red is translucent in the dark scheme, it tints an opaque card */
+    background-color: var(--color_bg_card);
+    background-image: linear-gradient(var(--color_danger_muted), var(--color_danger_muted));
+    border: 1px solid var(--color_danger_border);
+}
+
+.toast_icon {
+    flex-shrink: 0;
+    width: 20px;
+    height: 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-top: 1px;
+}
+
+.toast_error .toast_icon {
+    color: var(--color_danger_fg);
+}
+
+.toast_content {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    row-gap: 4px;
+}
+
+.toast_message {
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 1.4;
+    word-break: break-word;
+}
+
+.toast_keyvalues {
+    font-size: 0.75rem;
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    column-gap: 8px;
+    font-family: var(--font_family_mono);
+}
+.toast_kv_key {
+}
+.toast_kv_value {}
+
+.toast_error .toast_message {
+    color: var(--color_danger_fg);
+}
+
+.toast_close {
+    flex-shrink: 0;
+    width: 24px;
+    height: 24px;
+    border: none;
+    background: transparent;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 6px;
+    margin: -4px -6px -4px 0;
+    transition: background-color 120ms ease;
+    opacity: 0.6;
+}
+
+.toast_close:hover {
+    opacity: 1;
+    background-color: var(--color_bg_hover);
+}
+
+.toast_error .toast_close {
+    color: var(--color_danger_fg);
+}
+
+@keyframes toast_slide_in {
+    from {
+        opacity: 0;
+        transform: translateX(40px) scale(0.96);
+    }
+    to {
+        opacity: 1;
+        transform: translateX(0) scale(1);
+    }
+}
+
+@keyframes toast_slide_out {
+    from {
+        opacity: 1;
+        transform: translateX(0) scale(1);
+    }
+    to {
+        opacity: 0;
+        transform: translateX(40px) scale(0.96);
+    }
+}

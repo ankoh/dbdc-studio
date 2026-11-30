@@ -1,0 +1,232 @@
+/* The catalog: the search above three panes, the tree of the schemas, the objects of a schema and the detail of an
+   object. A narrow window stacks them and shows one at a time. */
+
+.catalog {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    min-width: 0;
+    min-height: 0;
+}
+
+.search {
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--color_border);
+    background: var(--color_bg_pane);
+}
+
+.panes {
+    display: grid;
+    grid-template-columns: 220px minmax(280px, 1fr) minmax(360px, 1.3fr);
+    min-width: 0;
+    min-height: 0;
+}
+
+.pane_tree,
+.pane_list,
+.pane_detail {
+    min-width: 0;
+    min-height: 0;
+    overflow-y: auto;
+}
+
+.pane_tree {
+    padding: 8px 0;
+    border-right: 1px solid var(--color_border);
+    background: var(--color_bg_pane_subtle);
+}
+
+.pane_list {
+    border-right: 1px solid var(--color_border);
+    background: var(--color_bg_card);
+}
+
+.pane_detail {
+    background: var(--color_bg_card);
+}
+
+.tree,
+.tree ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.tree_database {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 12px 4px;
+    color: var(--color_fg_muted);
+    font-size: var(--font_size_caption);
+    font-weight: 600;
+    letter-spacing: 0.03em;
+}
+
+.tree_icon {
+    flex-shrink: 0;
+}
+
+.tree_schema {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    padding: 6px 12px 6px 32px;
+    border: none;
+    background: none;
+    color: var(--color_fg);
+    font-family: var(--font_family_mono);
+    font-size: var(--font_size_caption);
+    text-align: left;
+    cursor: pointer;
+}
+
+.tree_schema > span:first-child {
+    flex: 1;
+}
+
+.tree_schema:hover {
+    background: var(--color_bg_hover);
+}
+
+.tree_selected {
+    background: var(--color_bg_selected);
+    font-weight: 600;
+}
+
+.tree_count {
+    color: var(--color_fg_subtle);
+    font-family: var(--font_family);
+}
+
+.detail {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.detail_header {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 16px;
+    border-bottom: 1px solid var(--color_border_muted);
+}
+
+.detail_header p {
+    margin: 0;
+    font-size: var(--font_size_small);
+}
+
+.detail_title {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.detail_tabs {
+    margin: 12px 16px;
+}
+
+.detail_body {
+    min-width: 0;
+    border-top: 1px solid var(--color_border_muted);
+}
+
+.preview {
+    overflow-x: auto;
+}
+
+.preview table {
+    border-collapse: collapse;
+    font-family: var(--font_family_mono);
+    font-size: var(--font_size_caption);
+}
+
+.preview th,
+.preview td {
+    padding: 5px 12px;
+    border-bottom: 1px solid var(--color_border_muted);
+    text-align: left;
+    white-space: nowrap;
+}
+
+.preview th {
+    position: sticky;
+    top: 0;
+    background: var(--color_bg_card);
+    color: var(--color_fg_muted);
+    font-weight: 500;
+}
+
+.lineage {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    gap: 16px;
+    padding: 16px;
+    font-size: var(--font_size_small);
+}
+
+.lineage ul {
+    margin: 0;
+    padding-left: 18px;
+}
+
+.lineage_self {
+    padding: 8px 12px;
+    border: 1px solid var(--color_accent_fg);
+    border-radius: var(--border_radius);
+    background: var(--color_bg_subtle);
+}
+
+.empty {
+    display: grid;
+    place-items: center;
+    height: 100%;
+    min-height: 160px;
+    color: var(--color_fg_muted);
+    font-size: var(--font_size_small);
+}
+
+.stack {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    min-width: 0;
+    min-height: 0;
+}
+
+.stack_back {
+    padding: 10px 12px;
+    border: none;
+    border-bottom: 1px solid var(--color_border);
+    background: var(--color_bg_pane);
+    color: var(--color_accent_fg);
+    font: inherit;
+    font-size: var(--font_size_small);
+    text-align: left;
+    cursor: pointer;
+}
+
+.stack:not(:has(.stack_back)) {
+    grid-template-rows: minmax(0, 1fr);
+}
+
+.stack_pane {
+    min-width: 0;
+    min-height: 0;
+    overflow-y: auto;
+    background: var(--color_bg_card);
+    padding-bottom: var(--safe_area_bottom, 0px);
+}
+
+@media only screen and (max-width: 839px) {
+    .lineage {
+        grid-template-columns: 1fr;
+    }
+    .search {
+        padding: 10px 8px;
+    }
+}

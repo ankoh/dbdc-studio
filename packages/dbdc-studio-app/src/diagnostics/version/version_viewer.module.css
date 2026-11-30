@@ -1,0 +1,156 @@
+.overlay {
+    display: grid;
+    grid-template-rows: 48px max-content max-content max-content;
+    grid-template-columns: 100%;
+}
+
+.restart_overlay {
+    display: grid;
+    grid-template-rows: 48px max-content;
+    grid-template-columns: 100%;
+    min-width: 280px;
+}
+
+.restart_body {
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    row-gap: 16px;
+}
+
+.restart_text {
+    font-size: 0.85rem;
+    line-height: 1.4;
+    color: var(--color_fg_muted);
+}
+
+.title {
+    font-size: 0.95rem;
+}
+
+.version_info_container {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    grid-column-gap: 40px;
+    grid-row-gap: 16px;
+    padding: 12px 16px;
+    font-size: 0.85rem;
+}
+
+.version_info_key {
+    grid-column: 1;
+    display: grid;
+    justify-content: start;
+    align-items: center;
+}
+
+.version_info_value {
+    grid-column: 2;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    column-gap: 8px;
+}
+
+.version_info_up_to_date {
+    font-size: 0.7rem;
+    padding: 1px 6px;
+    border-radius: 8px;
+    color: var(--color_fg_muted);
+    background-color: var(--color_bg_subtle);
+}
+
+.update_channels_container {
+    border-top: 1px solid var(--color_border);
+    font-size: 0.85rem;
+    padding: 12px 12px 12px 16px;
+    display: flex;
+    flex-direction: column;
+    row-gap: 8px;
+}
+
+.update_channels_title {
+    font-weight: 500;
+}
+
+.update_channel_list {
+    display: grid;
+    grid-template-rows: 32px 32px;
+    grid-template-columns: max-content max-content minmax(80px, auto);
+    align-items: center;
+    column-gap: 20px;
+    row-gap: 8px;
+    margin-left: 8px;
+}
+
+.update_channel_version {
+    grid-column: 1;
+    justify-self: start;
+    display: flex;
+    flex-direction: row;
+    column-gap: 8px;
+    align-items: center;
+    justify-content: center;
+}
+
+.update_channel_version_name {
+}
+
+.update_channel_version_icon {
+}
+
+.update_channel_name {
+    grid-column: 2;
+    justify-self: start;
+}
+
+.update_channel_action {
+    grid-column: 3;
+    justify-self: end;
+
+    display: flex;
+    flex-direction: row;
+    column-gap: 8px;
+    align-items: center;
+    justify-content: center;
+}
+
+.update_channel_action_status {
+}
+
+.update_channel_action_progress {
+    width: 64px;
+}
+
+.release_bundles {
+    padding: 12px 12px 12px 16px;
+    border-top: 1px solid var(--color_border);
+}
+
+.version_check_container {
+    position: relative;
+    display: inline-flex;
+    flex-direction: row;
+}
+
+.version_check_container_with_indicator {
+    position: relative;
+    display: inline-flex;
+    flex-direction: row;
+    margin-right: 4px;
+}
+
+.version_check_icon {
+    display: inline-flex;
+}
+
+.version_check_indicator {
+    position: absolute;
+    width: 12px;
+    height: 12px;
+    bottom: -3px;
+    right: -7px;
+
+    display: inline-flex;
+    color: var(--color_attention_fg);
+}

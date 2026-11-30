@@ -1,0 +1,455 @@
+.page {
+    --workbook_header_height: 40px;
+    --workbook_navigation_sidebar_width: 276px;
+    /* The space between the items of a group of the bar, e.g. Execute All and its status */
+    --workbook_bar_item_gap: 6px;
+    /* The cards of the feed stop growing at this width and center, wider lines of SQL only get harder to read */
+    --feed_card_max_width: 1200px;
+    width: 100%;
+    height: 100%;
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    /* The bar comes after the feed in the DOM for its drag region, the keyboard and screen readers still start with it */
+    reading-flow: source-order;
+    /* The card meets the window on the right and the bottom, the corners below the stripe and next to the nav rail round */
+    border-radius: var(--border_radius) var(--border_radius) 0 var(--border_radius);
+    overflow: hidden;
+    /* One background behind the panes and the stage, the dark page shows it through them */
+    background: var(--page_background);
+    /* The containing block of the edge below */
+    position: relative;
+}
+
+/* The edge of the card against the chrome, drawn over the panes that reach it. An outline of the page would be painted
+   under positioned panes, e.g. the halves of the split of the workbench, and lose its left side. The edge stays above
+   the layers of the page (the bar of Wobble at 20) and below the completion list and the drawer. */
+.page::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 30;
+    border: 1px solid var(--color_border);
+    border-radius: inherit;
+    pointer-events: none;
+}
+
+/* Below the expanded width the page opens the workbench in a drawer (EXPANDED_WIDTH of media_query.ts) */
+@media only screen and (max-width: 839px) {
+    .page {
+        grid-template-columns: 100%;
+    }
+    .sidebar_toggle {
+        display: none;
+    }
+    .navigation_sidebar,
+    .page .navigation_sidebar_separator {
+        display: none;
+    }
+    .body_container {
+        grid-row: 2;
+        grid-column: 1;
+        background-color: var(--color_bg_pane_subtle);
+    }
+}
+
+@media only screen and (min-width: 840px) {
+    .page {
+        grid-template-columns: var(--workbook_navigation_sidebar_width) 6px minmax(0, 1fr);
+    }
+    /* The hidden workbench leaves the page to the workbook, it stays mounted and keeps its state */
+    .page.page_sidebar_hidden {
+        grid-template-columns: 0 0 minmax(0, 1fr);
+    }
+    .page.page_sidebar_hidden .navigation_sidebar,
+    .page.page_sidebar_hidden .navigation_sidebar_separator {
+        display: none;
+    }
+    .navigation_sidebar {
+        grid-row: 1 / -1;
+        grid-column: 1;
+        min-width: 0;
+        margin: 0;
+        display: flex;
+        overflow: hidden;
+        background-color: var(--color_bg_pane_subtle);
+    }
+    /* A slim grey bar with a drag handle between the workbench and the workbook, like the one between its sections: it
+       draws the line on its right, the workbench the one on its left. It keeps to its column, wider it would reach under
+       the body and lose the line. */
+    .page .navigation_sidebar_separator {
+        grid-row: 1 / -1;
+        grid-column: 2;
+        min-width: 0;
+        border-left: none;
+        border-right: 1px solid var(--color_border);
+        background-color: var(--color_bg_pane_subtle);
+    }
+    .body_container {
+        grid-row: 2;
+        grid-column: 3;
+        background-color: var(--color_bg_pane_subtle);
+    }
+}
+
+/* The octicons show the sidebar on the right, flipped it sits on the left like the workbench */
+.view_bar .sidebar_toggle {
+    flex-shrink: 0;
+    color: var(--color_fg_muted);
+}
+
+.view_bar .sidebar_toggle:hover {
+    color: var(--color_fg);
+}
+
+.sidebar_toggle svg {
+    transform: scaleX(-1);
+}
+
+.body_container {
+    display: grid;
+    grid-template-rows: minmax(0, 1fr);
+    min-width: 0;
+    min-height: 0;
+}
+
+.view_bar {
+    reading-order: -1;
+    grid-row: 1;
+    grid-column: 1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    min-height: var(--workbook_header_height);
+    min-width: 0;
+    gap: 8px;
+    padding: 0 8px;
+    border-bottom: 1px solid var(--color_border);
+    background: var(--color_bg_pane);
+}
+
+@media only screen and (min-width: 840px) {
+    .view_bar {
+        grid-column: 3;
+    }
+}
+
+/* The end of the bar holds groups of controls, a separator divides them */
+.bar_end {
+    display: flex;
+    align-items: center;
+    column-gap: 8px;
+    margin-left: auto;
+    flex-shrink: 0;
+}
+
+.bar_group {
+    display: flex;
+    align-items: center;
+    column-gap: var(--workbook_bar_item_gap);
+    flex-shrink: 0;
+}
+
+.bar_separator {
+    width: 1px;
+    height: 20px;
+    /* With the gap of the bar, 12px on either side */
+    margin: 0 4px;
+    flex-shrink: 0;
+    background-color: var(--color_border);
+}
+
+/* The pages of the rail, the overlays of the stripe and the tab bar of the views show on a compact window only */
+.compact_chrome,
+.rail_pages,
+.system_actions,
+.tab_bar {
+    display: none;
+}
+
+/* The file input that Attach File of the menu opens */
+.attach_input {
+    display: none;
+}
+
+/* The icons of the view switch are muted like the leading visuals of segmented controls, the current view is not */
+.view_bar .view_switch_button {
+    color: var(--color_fg_muted);
+}
+
+.view_bar .view_switch_button[aria-current='true'] {
+    color: var(--color_fg);
+}
+
+/* The switch of the views between the arrows that step through them, like the arrow keys */
+.bar_group.view_switch {
+    column-gap: 2px;
+}
+
+.view_bar .view_step {
+    width: 20px;
+    min-width: 20px;
+    color: var(--color_fg_subtle);
+}
+
+.view_bar .view_step:not(:disabled):hover {
+    color: var(--color_fg);
+}
+
+/* The bookmark of the view that the workbook opens in, filled while that view shows, in the color of the buttons */
+.view_bar .view_default {
+    width: 24px;
+    min-width: 24px;
+    color: var(--color_fg_subtle);
+}
+
+.view_bar .view_default:hover {
+    color: var(--color_fg);
+}
+
+.view_bar .view_default_set,
+.view_bar .view_default_set:hover {
+    color: var(--color_fg);
+}
+
+/* At the ends of the views the arrow fades but keeps its place, the switch doesn't move */
+.view_bar .view_step:disabled {
+    opacity: 0.35;
+}
+
+.execution_controls {
+    display: flex;
+    align-items: center;
+    gap: var(--workbook_bar_item_gap);
+    min-width: 0;
+    max-width: 100%;
+}
+
+.execution_status {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+    font-size: 12px;
+}
+
+.execution_progress {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.execution_indicator {
+    display: flex;
+    align-items: center;
+}
+
+.execution_error_card {
+    width: min(360px, calc(100vw - 32px));
+    max-height: calc(100vh - 32px);
+    display: flex;
+    flex-direction: column;
+    font-size: var(--font_size_small);
+    overflow-wrap: anywhere;
+}
+
+.execution_error_header {
+    display: flex;
+    align-items: center;
+    padding: 4px 4px 4px 16px;
+    border-bottom: 1px solid var(--color_border);
+    flex-shrink: 0;
+}
+
+.execution_details_title {
+    flex: 1;
+    margin: 0;
+    font-size: var(--font_size_body);
+    font-weight: 600;
+}
+
+.execution_details_body {
+    padding: 12px 16px 16px;
+    display: grid;
+    gap: 8px;
+    overflow: auto;
+}
+
+.execution_error_message {
+    white-space: pre-wrap;
+}
+
+.execution_failures {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    display: grid;
+    gap: 8px;
+}
+
+/* The name of a failed script shows it in the feed */
+.execution_failure_script {
+    padding: 0;
+    border: none;
+    background: none;
+    font: inherit;
+    font-weight: 600;
+    color: var(--color_accent_fg, inherit);
+    cursor: pointer;
+    text-align: start;
+}
+
+.execution_failure_script:hover {
+    text-decoration: underline;
+}
+
+/* A compact window keeps the bar to one row: the drawer, Execute All with the indicator of its run, the connections, the
+   actions and the views. The text of the run shows in the bar of Wobble, Export .dashql stays in the menu of the
+   actions, the bookmark of the default view and the arrows stay on wider windows, the separators give their room to
+   the buttons. */
+@media only screen and (max-width: 839px) {
+    .page {
+        --workbook_header_height: 44px;
+        /* The cards of the feed and the dashboard get the width of a phone, the gutter of a narrow desktop window keeps
+           them apart from the edges */
+        --page_gutter: 16px;
+        /* The dark chrome is the top of the window, there is no stripe (navbar.module.css). It shows in the rounded
+           corners of the card below it, like below the stripe of a wide window. */
+        border-radius: 0;
+        background: var(--chrome_bg_100);
+        /* The chrome, the bar of the workbook, the views, the tab bar of the views */
+        grid-template-rows: auto auto minmax(0, 1fr) auto;
+    }
+    .page::after {
+        border: none;
+    }
+    /* The dark chrome: the drawer and the pages of the rail at the start, the overlays of the stripe at the end */
+    .compact_chrome {
+        color-scheme: dark;
+        color: var(--color_fg);
+        grid-row: 1;
+        grid-column: 1;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        min-width: 0;
+        box-sizing: border-box;
+        min-height: var(--nav_bar_top_height);
+        padding: var(--safe_area_top, 0px) 4px 0;
+    }
+    .compact_chrome .system_actions {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-left: auto;
+    }
+    /* The drawer button is borderless like the pages of the rail and the overlays next to it, with their light tint
+       on hover, a darkening would vanish on the dark chrome (nav_rail.module.css) */
+    .compact_chrome .chrome_menu_button {
+        width: 28px;
+        min-width: 28px;
+        height: 28px;
+        color: var(--color_fg);
+    }
+    .compact_chrome .chrome_menu_button:hover:not(:disabled) {
+        background-color: var(--color_bg_hover);
+        border-color: var(--color_bg_hover);
+    }
+    .compact_chrome .rail_pages {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+    /* The bar of the workbook is the top of the card, like on a wide window: the execution with its status, the
+       connections and the actions. The views switch in the tab bar at the bottom. */
+    .view_bar {
+        grid-row: 2;
+        flex-wrap: nowrap;
+        gap: 4px;
+        border-radius: var(--border_radius) var(--border_radius) 0 0;
+    }
+    .view_bar .view_step,
+    .view_bar .view_default,
+    .view_bar .view_switch,
+    .view_bar .bar_end > .bar_separator:has(+ .view_switch),
+    .view_bar [data-testid="workbook-workbench-group"],
+    .view_bar .start_separator {
+        display: none;
+    }
+    .body_container {
+        grid-row: 3;
+    }
+    /* The views and Wobble at the bottom, below the body */
+    .tab_bar {
+        display: block;
+        grid-row: 4;
+        grid-column: 1;
+        z-index: 25;
+    }
+    /* The overlays over the page stop above the tab bar, the views stay at hand (overlay.module.css, sheet.module.css) */
+    :root:has([data-workbook-tab-bar]) {
+        --nav_bar_bottom_height: calc(52px + var(--safe_area_bottom, 0px));
+    }
+    /* The shrunk composer doesn't float over the views, an open one sets its height (workbook_views_page.tsx) */
+    .page .content_container {
+        --status_bar_dock_space: 12px;
+    }
+    .execution_controls {
+        flex-shrink: 0;
+    }
+    .bar_end {
+        column-gap: 2px;
+    }
+}
+
+@media only screen and (max-width: 1000px) {
+    .action_label {
+        display: none;
+    }
+    /* Without their labels the buttons are as narrow as their icons, Execute All too */
+    .connections_group button,
+    .actions_group button,
+    .execution_controls > button {
+        min-width: 28px;
+        padding: 0 6px;
+        --button_visual_gap: 0px;
+    }
+    .connections_group button > span > span:first-child,
+    .actions_group button > span > span:first-child,
+    .execution_controls > button > span > span:first-child {
+        margin-right: 0;
+    }
+}
+
+
+.content_container {
+    position: relative;
+    min-width: 0;
+    min-height: 0;
+    /* The space that the bar of Wobble, the shrunk prompt, takes over the bottom of the dashboard: its
+       offset (the bottom padding of the composer), its height (the 28px of the bar, its padding and border) and the
+       space above it. The last card scrolls clear of the bar. */
+    --status_bar_dock_space: calc(16px + 36px + 16px);
+}
+
+/* Keep the feed laid out behind alternate content so its measurements and scroll position survive. The views under the
+   prompt each stack on their own, the sticky bars of their tables and the gutters of their editors stay below it. */
+.feed_layer,
+.feed_layer_hidden {
+    position: absolute;
+    inset: 0;
+    isolation: isolate;
+}
+
+.feed_layer_hidden {
+    visibility: hidden;
+    pointer-events: none;
+}
+
+/* The card of a published workbook that is being loaded, centered where the feed is */
+.loading_layer {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    padding: 16px;
+}

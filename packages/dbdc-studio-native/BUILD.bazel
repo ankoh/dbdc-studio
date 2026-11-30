@@ -146,7 +146,7 @@ rust_test(
     crate = ":lib",
 )
 
-# The app starts with the bundle and the proof page reports both checks ok inside WKWebView: the native host, the
+# The app starts with the bundle and the startup of the app reports both checks ok inside WKWebView: the native host, the
 # DashQL core, the embedded Hyper, cross-origin isolation, see src/smoke.rs
 sh_test(
     name = "startup_smoke_test",
@@ -310,7 +310,7 @@ sh_binary(
     target_compatible_with = _MACOS_ONLY,
 )
 
-# The proof page reports both checks ok in the iOS simulator, as startup_smoke_test on macOS. Manual: it needs Xcode
+# The startup of the app reports both checks ok in the iOS simulator, as startup_smoke_test on macOS. Manual: it needs Xcode
 # with a simulator runtime of iOS 27.0 or newer
 sh_test(
     name = "ios_sim_smoke_test",

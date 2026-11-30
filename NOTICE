@@ -6,3 +6,15 @@ DBDC Studio is licensed under the Mozilla Public License 2.0 (see LICENSE).
 It is derived from DashQL (https://github.com/ankoh/dashql, MPL-2.0) and bundles the npm packages
 @akohn/dashql and @akohn/dashql-react (MPL-2.0) and hyperdb-wasm, which carry their own notices in
 their packages.
+
+Code copied from DashQL
+-----------------------
+
+packages/dbdc-studio-app/src copies and trims parts of the app of DashQL, packages/dashql-app/src at commit
+5d2357e5d: the shell of the app, the workbooks with
+their console, the shell, the connections and the OAuth redirect. src/styles/banner_page.module.css is
+packages/dashql-react/src/components/banner_page.module.css and src/connections/salesforce/salesforce_api_client_mock.ts
+is packages/dashql/src/platform/connections/salesforce/salesforce_api_client_mock.ts at commit a424ca18f.
+test/browser_page_tests.mjs adapts packages/dashql-app/test/browser_page_tests.mjs.
+
+The copied code stays under the Mozilla Public License 2.0.

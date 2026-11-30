@@ -29,8 +29,9 @@ As such, aggressive new concepts shall move slightly to the background.
 The scaffold is in place, verified locally on Linux. Open: the external setup and the first CI runs, see
 `docs/misc/bootstrap_setup.md`.
 
-- `packages/dbdc-studio-app`: the proof page, the DashQL core analyzes SQL and hyperdb-wasm answers `SELECT 42`. Its
-  browser tests pass in Chromium, Firefox and WebKit.
+- `packages/dbdc-studio-app`: the app (2026-11-30): the shell of the dbcom flavor of DashQL, the workbooks with their
+  console and shell, Database.com and embedded Hyper connections, and the service pages as mocks (`docs/wip/mocks.md`).
+  Formerly the proof page. Its browser tests pass in Chromium, Firefox and WebKit.
 - `packages/dbdc-studio-native`: the Tauri host for macOS on loopback HTTPS with a pinned certificate (port 43170).
   Not yet built on a Mac. The update key is still to be generated (`docs/misc/build_signing.md`).
 - `tools/pack`: publishes the macOS releases to get.dbdc.studio (R2 bucket `dbdc-studio-get`).

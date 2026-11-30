@@ -1,0 +1,62 @@
+.buttonset {
+    display: flex;
+    flex-direction: row;
+    align-items: end;
+}
+
+/* The buttons of the navbar on the dark chrome, the inverted ones invert the colors of their surface */
+.button {
+    position: relative;
+
+    display: grid;
+    justify-content: center;
+    align-items: center;
+    box-sizing: border-box;
+
+    color: var(--color_fg);
+}
+
+.button.disabled {
+    color: var(--color_fg_subtle);
+}
+
+.button.active,
+.button.hover_invert:hover:not(.disabled) {
+    background-color: var(--color_bg_inverse);
+    color: var(--color_fg_inverse);
+}
+.button.hover_lighten:hover:not(.disabled) {
+    background-color: var(--color_bg_selected);
+    color: var(--color_fg);
+}
+.button.hover_darken:hover:not(.disabled) {
+    background-color: var(--color_bg_hover);
+    color: var(--color_fg);
+}
+
+.button_inverted {
+    display: grid;
+    justify-content: center;
+    align-items: center;
+    box-sizing: border-box;
+
+    color: var(--color_fg_inverse);
+}
+
+.button_inverted.disabled {
+    color: var(--color_fg_subtle);
+}
+
+.button_inverted.active,
+.button_inverted.hover_invert:hover:not(.disabled) {
+    background-color: var(--color_bg_inverse);
+    color: var(--color_fg_inverse);
+}
+.button_inverted.hover_lighten:hover:not(.disabled) {
+    background-color: var(--color_bg_selected);
+    color: var(--color_fg_inverse);
+}
+.button_inverted.hover_darken:hover:not(.disabled) {
+    background-color: var(--color_bg_selected);
+    color: var(--color_fg_inverse);
+}

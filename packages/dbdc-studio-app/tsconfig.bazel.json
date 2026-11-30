@@ -8,11 +8,29 @@
         "isolatedModules": true,
         "strict": true,
         "jsx": "react-jsx",
-        "types": ["vite/client"],
-        "lib": ["es2022", "dom", "dom.iterable"],
+        "types": [
+            "vite/client"
+        ],
+        "lib": [
+            "es2022",
+            "dom",
+            "dom.iterable"
+        ],
         "allowJs": true,
         "noEmit": true,
-        "skipLibCheck": true
+        "skipLibCheck": true,
+        "paths": {
+            "@akohn/dashql-jsonschema/*": [
+                "../../node_modules/@akohn/dashql/dist/gen/jsonschema/*"
+            ]
+        }
     },
-    "include": ["src/**/*", "types/**/*"]
+    "include": [
+        "src/**/*",
+        "types/**/*"
+    ],
+    "exclude": [
+        "src/**/*.test.ts",
+        "src/**/*.test.tsx"
+    ]
 }

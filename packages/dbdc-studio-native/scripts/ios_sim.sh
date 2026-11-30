@@ -2,7 +2,7 @@
 # The native host in the iOS simulator, a copy of the script of the Tauri host of DashQL:
 #
 #   bazel run //packages/dbdc-studio-native:run_ios_sim             # the app in the simulator, its output here
-#   bazel test //packages/dbdc-studio-native:ios_sim_smoke_test     # the proof page reports ok in the simulator
+#   bazel test //packages/dbdc-studio-native:ios_sim_smoke_test     # the startup of the app reports ok in the simulator
 #
 # ios_sim.sh <binary> <renderer> <icons> [--smoke-test] [arguments of the app]
 #

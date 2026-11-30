@@ -1,0 +1,147 @@
+/* The charts of the service pages: recessive grid and axes in the text tokens, thin marks in the series colors */
+
+.chart {
+    position: relative;
+    min-width: 0;
+    width: 100%;
+}
+
+.plot {
+    position: relative;
+}
+
+.plot svg {
+    display: block;
+    overflow: visible;
+}
+
+.legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 14px;
+    margin: 0 0 10px;
+    padding: 0;
+    list-style: none;
+    color: var(--color_fg_muted);
+    font-size: var(--font_size_caption);
+}
+
+.legend li {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.swatch {
+    display: inline-block;
+    flex-shrink: 0;
+    width: 10px;
+    height: 10px;
+    border-radius: 3px;
+}
+
+.grid {
+    stroke: var(--color_border_muted);
+    stroke-width: 1;
+}
+
+.baseline {
+    stroke: var(--color_border_strong);
+    stroke-width: 1;
+}
+
+.axis_label {
+    fill: var(--color_fg_subtle);
+    font-size: 10px;
+    font-variant-numeric: tabular-nums;
+}
+
+.threshold {
+    stroke: var(--color_fg_muted);
+    stroke-width: 1.5;
+    stroke-dasharray: 4 3;
+}
+
+.threshold_label {
+    fill: var(--color_fg_muted);
+    font-size: 10px;
+    font-weight: 500;
+}
+
+.line {
+    stroke-width: 2;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+}
+
+.area {
+    opacity: 0.22;
+}
+
+.crosshair {
+    stroke: var(--color_fg_subtle);
+    stroke-width: 1;
+}
+
+.marker {
+    stroke: var(--color_bg_card);
+    stroke-width: 2;
+}
+
+.dimmed {
+    opacity: 0.45;
+}
+
+.tooltip {
+    position: absolute;
+    top: 0;
+    z-index: 5;
+    min-width: 150px;
+    max-width: 220px;
+    padding: 8px 10px;
+    border: 1px solid var(--color_border);
+    border-radius: 6px;
+    background: var(--color_bg_card);
+    box-shadow: var(--shadow_medium);
+    font-size: var(--font_size_caption);
+    pointer-events: none;
+}
+
+.tooltip_title {
+    font-weight: 600;
+}
+
+.tooltip_row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 4px;
+}
+
+.tooltip_name {
+    flex: 1;
+    color: var(--color_fg_muted);
+}
+
+.tooltip_value {
+    font-variant-numeric: tabular-nums;
+}
+
+.phase_bar {
+    display: inline-block;
+    width: 100%;
+    min-width: 60px;
+    vertical-align: middle;
+}
+
+.phase_track {
+    display: flex;
+    gap: 1px;
+    height: 6px;
+    border-radius: 3px;
+    overflow: hidden;
+}
+
+.phase_track > span {
+    min-width: 2px;
+}

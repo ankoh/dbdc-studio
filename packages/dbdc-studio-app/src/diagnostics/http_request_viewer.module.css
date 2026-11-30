@@ -1,0 +1,48 @@
+:root {
+    --http_request_cell_height: 32px;
+}
+
+/* The header row of the columns and the list, see inspector_overlay.module.css of @akohn/dashql-react */
+.request_list {
+    font-size: var(--font_size_caption);
+}
+
+/* Time, method, status, duration, url, copy as curl */
+.request_row_main {
+    width: 100%;
+    height: var(--http_request_cell_height);
+
+    display: grid;
+    grid-template-columns: 64px 56px 56px 72px minmax(0, 1fr) 32px;
+    grid-template-rows: var(--http_request_cell_height);
+    align-items: center;
+    padding: 0 0 0 8px;
+    box-sizing: border-box;
+    column-gap: 8px;
+}
+
+.cell {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-width: 0;
+}
+
+.cell_status {
+    font-weight: 500;
+    text-transform: uppercase;
+}
+
+.cell_status_failed {
+    color: var(--color_danger_fg);
+}
+
+.cell_duration {
+    text-align: right;
+}
+
+.cell_action {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}

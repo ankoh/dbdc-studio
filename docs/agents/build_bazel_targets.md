@@ -18,16 +18,16 @@ pnpm dev                                                 # the dev server on htt
 | `//packages/dbdc-studio-app:pages` | The web app for Cloudflare Pages (`pages_deploy/`) |
 | `//packages/dbdc-studio-app:native_bundle` | The web app as the renderer of the native host (`native_deploy/`) |
 | `//packages/dbdc-studio-app:dev` | The Vite dev server, run by `pnpm dev` |
-| `//packages/dbdc-studio-app:tsc` | The type check of the app |
+| `//packages/dbdc-studio-app:tsc_typecheck_test` | The type check of the app (`bazel build :tsc` alone checks nothing) |
 | `//packages/dbdc-studio-app:eslint_test` | ESLint of the app, `--max-warnings=0` |
-| `//packages/dbdc-studio-app:test_chromium`, `:test_firefox`, `:test_webkit` | The proof page in a browser: the DashQL core analyzes SQL and the embedded Hyper answers a query |
+| `//packages/dbdc-studio-app:test_chromium`, `:test_firefox`, `:test_webkit` | The page tests of `test/browser_page_tests.mjs` in a browser: the startup, the console and the shell on the embedded Hyper, a Database.com connection on the mock, the chrome, the narrow layout, OAuth and the service pages. `--test_env=DBDC_STUDIO_PAGE_TESTS=app_console,shell` runs some of them, screenshots go to the undeclared outputs |
 | `//packages/dbdc-studio-app:coverage_chromium` | The line coverage of the app sources (manual), for coverage.dbdc.studio |
 | `//packages/dbdc-studio-native:app` | The native host (Tauri, macOS only) |
 | `//packages/dbdc-studio-native:run` | The native host with the native bundle |
 | `//packages/dbdc-studio-native:run_dev` | The native host on the dev server of `pnpm dev` |
 | `//packages/dbdc-studio-native:mac_package` | The universal macOS package in `dist/native/`, signed and notarized with `CSC_NAME` and `APPLE_API_*`, see `docs/misc/build_signing.md` |
 | `//packages/dbdc-studio-native:run_ios_sim` | The native host in the iOS simulator, its output in the terminal (macOS with Xcode and an iOS 27.0+ runtime). `DBDC_STUDIO_IOS_SIMULATOR=<udid or name>` picks the simulator |
-| `//packages/dbdc-studio-native:ios_sim_smoke_test` | The proof page reports both checks ok in the iOS simulator (manual; quit the macOS app first, the simulator shares port 43170 with the Mac) |
+| `//packages/dbdc-studio-native:ios_sim_smoke_test` | The startup of the app reports both checks ok in the iOS simulator (manual; quit the macOS app first, the simulator shares port 43170 with the Mac) |
 | `//packages/dbdc-studio-native:ios_package` | The signed `.ipa` for TestFlight in `dist/ios/`, `-- --build-number <n> --profile <p> --identity <i>`, see `docs/misc/ios_signing.md` |
 | `//misc/logo:app_icon_icns`, `:app_icon_icns_dev` | The `.icns` of DBDC Studio and DBDC Studio Dev, see `misc/logo/README.md` |
 | `//misc/logo:app_icon_testflight`, `:app_icon_testflight_dev`, `:app_icon_ios_sim`, `:app_icon_ios_sim_dev` | The icons of iOS: the PNGs of TestFlight and the catalogs compiled for the simulator (macOS only) |

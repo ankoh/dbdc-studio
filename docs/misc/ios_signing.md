@@ -121,7 +121,7 @@ loopback of the Mac, so quit the macOS app first: both hold port 43170.
 
 ```
 bazel run //packages/dbdc-studio-native:run_ios_sim                    # the app in the simulator, its output here
-bazel test //packages/dbdc-studio-native:ios_sim_smoke_test            # the proof page reports both checks ok
+bazel test //packages/dbdc-studio-native:ios_sim_smoke_test            # the startup of the app reports both checks ok
 bazel run --config=release //packages/dbdc-studio-native:ios_package -- \
     --build-number 1 --profile ~/Downloads/DBDC_Studio_iOS_App_Store.mobileprovision \
     --identity "Apple Distribution: <name> (E9YN7S4RE7)"               # dist/ios/DBDC-Studio-<version>.ipa

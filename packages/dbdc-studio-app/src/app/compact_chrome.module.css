@@ -1,0 +1,64 @@
+/* The dark chrome is the top of a compact window, there is no stripe and no rail (navbar.module.css). The page places
+   it in its first row. */
+.chrome {
+    color-scheme: dark;
+    color: var(--color_fg);
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+    box-sizing: border-box;
+    min-height: var(--nav_bar_top_height);
+    padding: var(--safe_area_top, 0px) 4px 0;
+    background: var(--chrome_bg_100);
+}
+
+/* The drawer button is borderless like the pages of the rail, with their light tint on hover */
+.chrome .menu_button {
+    width: 28px;
+    min-width: 28px;
+    height: 28px;
+    color: var(--color_fg);
+}
+
+.chrome .menu_button:hover:not(:disabled) {
+    background-color: var(--color_bg_hover);
+    border-color: var(--color_bg_hover);
+}
+
+.rail_pages {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.more_button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border: 1px solid transparent;
+    border-radius: var(--border_radius);
+    background: transparent;
+    color: var(--color_fg);
+    cursor: pointer;
+}
+
+.more_button:hover {
+    background-color: var(--color_bg_hover);
+    border-color: var(--color_bg_hover);
+}
+
+.more_button_active {
+    background-color: var(--chrome_bg_active);
+    border-color: var(--color_bg_hover);
+}
+
+.system_actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-left: auto;
+}

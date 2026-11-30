@@ -19,6 +19,11 @@ DashQL goes into DashQL, not here.
 - Build and release: `misc/build_bazel_cache.md` (remote cache), `misc/build_signing.md` (macOS signing and the update
   key), `misc/ios_signing.md` (the iOS apps and TestFlight), `misc/deploy_cloudflare_pages.md` (deploying dbdc.studio,
   stable., dev., coverage.), `misc/bootstrap_setup.md` (the external setup of GitHub, Cloudflare and Apple)
+- App sources: `packages/dbdc-studio-app/src` keeps the layout of `packages/dashql-app/src` of DashQL, its files were
+  copied from DashQL commit `5d2357e5d` and trimmed, see `NOTICE`; the npm packages are newer. Compare with
+  `git -C ../dashql show 5d2357e5d:packages/dashql-app/src/<path>`. Only the console and the shell of a workbook, no
+  feed, dashboard, dataflow, agent or clouds. `src/app/rail_pages.ts` lists the pages, `src/service` holds the service
+  pages (mocks, `wip/mocks.md`).
 - Native host: `../dashql/docs/design/tauri_origin.md` explains why the host serves the app from loopback HTTPS with a
   pinned certificate instead of the custom scheme of Tauri.
 

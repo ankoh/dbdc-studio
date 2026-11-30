@@ -30,16 +30,23 @@ genrule(
 
 copy_to_bin(
     name = "srcs",
-    srcs = glob([
-        "src/**/*.css",
-        "src/**/*.ts",
-        "src/**/*.tsx",
-        "src/**/*.js",
-        "entrypoints/*.html",
-        "_headers",
-        "static/**/*.html",
-        "static/config.json",
-    ]),
+    srcs = glob(
+        [
+            "src/**/*.css",
+            "src/**/*.ts",
+            "src/**/*.tsx",
+            "src/**/*.js",
+            "entrypoints/*.html",
+            "_headers",
+            "_redirects",
+            "static/**/*.html",
+            "static/config.json",
+        ],
+        exclude = [
+            "src/**/*.test.ts",
+            "src/**/*.test.tsx",
+        ],
+    ),
 )
 
 # favicon.svg, favicon.ico and apple-touch-icon.png of //misc/logo at static/favicons, entrypoints/index.html links them
@@ -59,12 +66,18 @@ typescript_bin.tsc_binary(
 # The type check of the sources
 ts_project(
     name = "tsc",
-    srcs = glob([
-        "src/**/*.ts",
-        "src/**/*.tsx",
-        "src/**/*.js",
-        "types/**/*.d.ts",
-    ]),
+    srcs = glob(
+        [
+            "src/**/*.ts",
+            "src/**/*.tsx",
+            "src/**/*.js",
+            "types/**/*.d.ts",
+        ],
+        exclude = [
+            "src/**/*.test.ts",
+            "src/**/*.test.tsx",
+        ],
+    ),
     allow_js = True,
     no_emit = True,
     tsc = ":_tsc_bin",
@@ -81,11 +94,29 @@ _VITE_DEPS = [
     ":vite_config",
     "//:node_modules/@akohn/dashql",
     "//:node_modules/@akohn/dashql-react",
+    "//:node_modules/@bufbuild/protobuf",
+    "//:node_modules/@codemirror/commands",
+    "//:node_modules/@codemirror/language",
+    "//:node_modules/@codemirror/search",
+    "//:node_modules/@codemirror/state",
+    "//:node_modules/@codemirror/view",
+    "//:node_modules/@dnd-kit/core",
+    "//:node_modules/@dnd-kit/sortable",
+    "//:node_modules/@dnd-kit/utilities",
+    "//:node_modules/@lezer/highlight",
     "//:node_modules/@vitejs/plugin-react",
     "//:node_modules/apache-arrow",
     "//:node_modules/hyperdb-wasm",
+    "//:node_modules/immutable",
     "//:node_modules/react",
     "//:node_modules/react-dom",
+    "//:node_modules/react-router-dom",
+    "//:node_modules/react-window",
+    "//:node_modules/style-mod",
+    "//:node_modules/vega",
+    "//:node_modules/vega-embed",
+    "//:node_modules/vega-interpreter",
+    "//:node_modules/vega-lite",
     "//:node_modules/vite",
     "//:node_modules/vite-plugin-checker",
 ]
@@ -146,6 +177,7 @@ copy_to_directory(
         ":pages_vite",
         "//:NOTICE",
         "_headers",
+        "_redirects",
         "static/404.html",
         "static/config.json",
     ],
@@ -154,6 +186,7 @@ copy_to_directory(
         "pages": "",
         "NOTICE": "NOTICE",
         "packages/dbdc-studio-app/_headers": "_headers",
+        "packages/dbdc-studio-app/_redirects": "_redirects",
         "packages/dbdc-studio-app/static": "static",
     },
     visibility = ["//visibility:public"],
@@ -195,6 +228,7 @@ copy_to_bin(
     name = "browser_test_files",
     srcs = [
         "test/browser_coverage.mjs",
+        "test/browser_page_tests.mjs",
         "test/static_server.mjs",
     ],
 )

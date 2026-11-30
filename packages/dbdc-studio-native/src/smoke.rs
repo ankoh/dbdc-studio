@@ -1,7 +1,7 @@
 //! The startup smoke test, `--smoke-test`: the app starts as it always does, waits until the page has started, and
 //! exits with 0 when it is ready (`//packages/dbdc-studio-native:startup_smoke_test`).
 //!
-//! An initialization script waits until the checks of the proof page (packages/dbdc-studio-app/src/proof.tsx),
+//! An initialization script waits until the checks of the startup (packages/dbdc-studio-app/src/app/startup_status.tsx),
 //! `[data-testid="core-check"]` and `[data-testid="hyperdb-check"]`, leave `data-status="pending"`, and reports them with
 //! the op `startup.report` of the host. The app prints `__DBDC_STUDIO_STARTUP__ {json}`, with what the trust hook decided
 //! and what the server served, and exits. Without a report the test fails after `TIMEOUT`.
@@ -22,7 +22,7 @@ use crate::trust;
 /// The longest the page may take to start
 pub const TIMEOUT: Duration = Duration::from_secs(120);
 
-/// The checks of the proof page that have to report `ok`
+/// The checks of the startup of the app that have to report `ok`
 pub const CHECKS: [&str; 2] = ["core-check", "hyperdb-check"];
 
 /// The script that reports the startup of the page. It runs at the start of every document and does nothing in

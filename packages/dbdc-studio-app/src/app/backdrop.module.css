@@ -1,0 +1,7 @@
+/* The dark backdrop of the app behind the rail, the stripe and the card, a gradient of the chrome tokens */
+.backdrop {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    background: var(--background);
+}

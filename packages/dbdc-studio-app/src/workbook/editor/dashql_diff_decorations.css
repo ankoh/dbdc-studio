@@ -1,0 +1,30 @@
+/* Whole inserted statement (present in the new text only) */
+.cm-dashql-diff-insert {
+    background-color: color-mix(in srgb, var(--color_success_fg) 18%, transparent);
+}
+
+/* An updated statement — subtle tint over the whole statement */
+.cm-dashql-diff-update {
+    background-color: color-mix(in srgb, var(--color_success_fg) 8%, transparent);
+}
+
+/* A statement that only changed position */
+.cm-dashql-diff-move {
+    background-color: color-mix(in srgb, var(--color_accent_fg) 12%, transparent);
+}
+
+/* A changed sub-range within an updated statement — stronger highlight */
+.cm-dashql-diff-change {
+    background-color: color-mix(in srgb, var(--color_success_fg) 32%, transparent);
+    border-radius: 2px;
+}
+
+/* Gutter marker for a deleted statement */
+.dashql-gutter-diff-delete {
+    display: inline-block;
+    width: 3px;
+    height: 100%;
+    min-height: 1em;
+    background-color: var(--color_danger_fg);
+    border-radius: 1px;
+}

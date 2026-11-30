@@ -1,0 +1,57 @@
+.dashql-tableref-cursor {
+    background-color: var(--color_bg_selected);
+}
+.dashql-tableref-focus {
+    background-color: var(--color_bg_hover);
+}
+
+.dashql-tableref-resolved { }
+.dashql-tableref-unresolved { }
+
+.dashql-colref-cursor { 
+    background-color: var(--color_bg_selected);
+}
+.dashql-colref-focus {
+    background-color: var(--color_bg_hover);
+}
+
+.dashql-colref-resolved { }
+.dashql-colref-unresolved { }
+
+.dashql-function-ref { }
+
+/* The span of a diagnostic: a wavy underline below the descenders, an error also with a tint */
+.dashql-error {
+    position: relative;
+    text-decoration: underline wavy var(--color_danger_fg);
+    text-decoration-thickness: 1.5px;
+    text-decoration-skip-ink: none;
+    text-underline-offset: 3px;
+    background-color: color-mix(in srgb, var(--color_danger_fg) 14%, transparent);
+    border-radius: 2px;
+}
+
+.dashql-warning {
+    position: relative;
+    text-decoration: underline wavy var(--color_attention_fg);
+    text-decoration-thickness: 1.5px;
+    text-decoration-skip-ink: none;
+    text-underline-offset: 3px;
+}
+
+.dashql-quote-tombstoned {
+    color: var(--color_fg_subtle);
+    text-decoration: underline 1px var(--color_fg_subtle);
+    text-decoration-style: dotted;
+}
+
+/* The comment tags and the tokens of their content: keep the colors of the theme, but step back behind the SQL */
+.cm-content .dashql-comment-token {
+    font-weight: normal;
+    opacity: 0.55;
+}
+
+/* The comment markers of tagged regions step back behind their content */
+.cm-content .dashql-comment-tag {
+    opacity: 0.55;
+}

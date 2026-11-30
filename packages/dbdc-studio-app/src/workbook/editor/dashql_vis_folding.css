@@ -1,0 +1,24 @@
+.dashql-vis-fold-marker {
+    display: inline-block;
+    width: 16px;
+    height: 16px;
+    border-radius: 2px;
+    color: var(--code_keyword);
+    cursor: pointer;
+    font-family: var(--font_family_mono);
+    font-size: 0.85rem;
+    line-height: 16px;
+    text-align: center;
+}
+
+.dashql-vis-fold-marker:hover {
+    background: color-mix(in srgb, var(--code_keyword) 10%, transparent);
+}
+
+.dashql-vis-fold-marker-error {
+    color: var(--color_danger_fg);
+}
+
+.dashql-vis-fold-marker-error:hover {
+    background: color-mix(in srgb, var(--color_danger_fg) 10%, transparent);
+}

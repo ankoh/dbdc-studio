@@ -1,9 +1,10 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-flavor="dbcom">
     <head>
         <meta charset="UTF-8" />
-        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-        <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'wasm-unsafe-eval' 'self'; style-src 'unsafe-inline' 'self'; connect-src 'self' data: blob: ws: wss: http: https:; worker-src blob: 'self'" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
+        <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'wasm-unsafe-eval' 'self'; style-src 'unsafe-inline' 'self'; font-src 'self' data:; img-src 'self' data: blob:; connect-src 'self' data: blob: ws: wss: http: https:; worker-src blob: 'self'" />
+        <meta name="apple-mobile-web-app-title" content="Database.com Studio" />
         <title>Database.com Studio</title>
         <link rel="icon" href="../static/favicons/favicon.ico" sizes="32x32" />
         <link rel="icon" href="../static/favicons/favicon.svg" type="image/svg+xml" />
@@ -11,6 +12,6 @@
     </head>
     <body>
         <div id="root"></div>
-        <script type="module" src="../src/app.tsx"></script>
+        <script type="module" src="../src/app/app.tsx"></script>
     </body>
 </html>

@@ -1,3 +1,17 @@
 {
-    "settings": {}
+    "settings": {
+        "pauseAfterAppSetup": false,
+        "enableTableColumnPlots": true
+    },
+    "connectors": {
+        "salesforce": {
+            "auth": {
+                "oauthRedirect": "https://dbdc.studio/oauth.html"
+            }
+        }
+    },
+    "dbcom": {
+        "serviceUrl": "",
+        "appConsumerKey": ""
+    }
 }

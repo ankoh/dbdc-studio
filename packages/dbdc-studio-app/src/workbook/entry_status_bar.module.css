@@ -1,0 +1,121 @@
+/* The entry status bar is the persistent header for a result card. Its main button toggles the
+   result content while cancel, cache, and error-detail controls remain separate siblings. */
+.status_bar {
+    display: flex;
+    align-items: center;
+    height: 40px;
+    font-size: var(--font_size_small);
+    color: var(--color_fg_muted);
+    border-bottom: 1px solid var(--color_border);
+}
+
+/* A collapsed bar keeps its bottom border as transparent space, the height stays the same */
+.status_bar_collapsed {
+    border-bottom-color: transparent;
+}
+
+.status_bar_compact {
+    font-size: var(--font_size_compact);
+}
+
+/* Reset the main toggle's default button chrome so the entire status region reads as one header. */
+.status_bar_log_button,
+.status_bar_content {
+    padding: 0px 16px 0 12px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    flex: 1;
+}
+
+.status_bar_log_button {
+    align-self: stretch;
+    border: none;
+    color: inherit;
+    background: transparent;
+    text-align: left;
+    cursor: pointer;
+    font-family: inherit;
+    font-size: inherit;
+}
+
+.status_bar_caret {
+    align-self: stretch;
+    display: flex;
+    align-items: center;
+    padding: 0 6px 0 12px;
+    border: none;
+    color: inherit;
+    background: transparent;
+    cursor: pointer;
+    flex-shrink: 0;
+}
+
+/* With result tabs, the status message sits at the right edge, next to the actions */
+.status_bar_content_trailing {
+    justify-content: flex-end;
+    padding: 0 8px 0 16px;
+}
+
+.status_bar_content_trailing .status_bar_message {
+    flex: 0 1 auto;
+}
+
+.status_bar_cancel {
+    flex-shrink: 0;
+}
+
+.status_bar_actions {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+    padding: 0 4px 0 4px;
+}
+
+.status_bar_spinner {
+    flex-shrink: 0;
+}
+
+/* The message truncates so a long log line never wraps the bar onto a second row. */
+.status_bar_message {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.error_detail_trigger {
+    flex-shrink: 0;
+    color: inherit;
+}
+
+/* The card chrome comes from the shared Overlay foundation. */
+.error_detail_card {
+    width: min(640px, calc(100vw - 32px));
+    max-height: min(480px, calc(100vh - 32px));
+    display: flex;
+    flex-direction: column;
+}
+
+.error_detail_header {
+    display: flex;
+    align-items: center;
+    padding: 4px 4px 4px 16px;
+    border-bottom: 1px solid var(--color_border);
+}
+
+.error_detail_title {
+    flex: 1;
+    margin: 0;
+    font-size: var(--font_size_body);
+    font-weight: 600;
+}
+
+.error_detail_json {
+    padding: 12px 16px 16px;
+    max-height: none;
+}

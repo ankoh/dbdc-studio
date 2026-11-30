@@ -1,0 +1,387 @@
+import * as React from 'react';
+import * as style from './connection_settings.module.css';
+import type * as connection from '@akohn/dashql-jsonschema/connection.js';
+
+import { KeyIcon, PersonIcon } from '@akohn/dashql-react/components/symbol_icon';
+
+import { useConnectionDraftForm } from './connection_draft.js';
+import { useConnection, useOptionalRuntime } from '@akohn/dashql-react/hooks';
+import { useConnectionSave } from './connection_persistence.js';
+import { useConnectionSetup } from './connection_setup.js';
+import { ConnectionHealth } from '@akohn/dashql/platform/connections/connection_state';
+import { getSalesforceConnectionDetails } from '@akohn/dashql/platform/connections/salesforce/salesforce_connection_state';
+import {
+    TextField,
+    TextFieldValidationStatus,
+    VALIDATION_ERROR,
+    VALIDATION_UNKNOWN,
+} from '@akohn/dashql-react/components/text_field';
+import { IndicatorStatus } from '@akohn/dashql-react/components/status_indicator';
+import { classNames } from '@akohn/dashql-react/dom/classnames';
+import { CONNECTOR_INFOS, ConnectorType } from '@akohn/dashql/platform/connections/connector_info';
+import { connectionParamsOf } from '@akohn/dashql/platform/connections/connection_params';
+import { ConnectionInlineHeader } from './connection_inline_header.js';
+
+const LOG_CTX = "sf_connector";
+
+/// The connectors that share the Salesforce settings
+type SalesforceConnectorType = ConnectorType.SALESFORCE_DATA_CLOUD | ConnectorType.DBCOM;
+
+interface PageState {
+    instanceUrl: string;
+    appConsumerKey: string;
+    login: string;
+    databaseName: string;
+};
+
+interface Props {
+    connectionId: string | null;
+    /// The connector of the settings
+    connector: SalesforceConnectorType;
+    onClose?: () => void;
+}
+
+export interface SalesforceConnectionAliasField {
+    inputRef?: React.Ref<HTMLInputElement>;
+    value: string;
+    onChange: React.ChangeEventHandler<HTMLInputElement>;
+    validation?: TextFieldValidationStatus;
+    name?: string;
+    caption?: string;
+}
+
+interface SalesforceConnectionSettingsPageProps {
+    connectionState: ReturnType<typeof useConnection>;
+    /// The connector of the settings, Salesforce Data Cloud if not set
+    connector?: SalesforceConnectorType;
+    wrongPlatform: boolean;
+    freezeInput: boolean;
+    instanceUrl: string;
+    appConsumerKey: string;
+    login: string;
+    /// The Hyper Cloud database, only shown for Database.com connections
+    databaseName?: string;
+    /// The Hyper Cloud database of a Database.com connection that names none
+    defaultDatabaseName?: string;
+    coreAccessToken: string;
+    dataCloudAccessToken: string;
+    dataCloudInstanceUrl: string;
+    coreTenantId: string;
+    dataCloudTenantId: string;
+    instanceUrlValidation: TextFieldValidationStatus;
+    appConsumerValidation: TextFieldValidationStatus;
+    updateInstanceUrl: React.ChangeEventHandler<HTMLInputElement>;
+    updateAppConsumerKey: React.ChangeEventHandler<HTMLInputElement>;
+    updateLogin: React.ChangeEventHandler<HTMLInputElement>;
+    updateDatabaseName?: React.ChangeEventHandler<HTMLInputElement>;
+    setupConnection: () => void;
+    cancelSetup: () => void;
+    resetSetup: () => void;
+    onClose?: () => void;
+    alias?: SalesforceConnectionAliasField;
+    connectorNameAction?: React.ReactNode;
+    statusText?: string;
+    indicatorStatus?: IndicatorStatus;
+    statusError?: string | null;
+    connectionHealth?: ConnectionHealth;
+}
+
+export const SalesforceConnectionSettingsPage: React.FC<SalesforceConnectionSettingsPageProps> = props => {
+    const connectorInfo = CONNECTOR_INFOS[props.connector ?? ConnectorType.SALESFORCE_DATA_CLOUD];
+    return (
+        <div className={style.layout}>
+            <ConnectionInlineHeader
+                connector={connectorInfo}
+                connection={props.connectionState}
+                wrongPlatform={props.wrongPlatform}
+                setupConnection={props.setupConnection}
+                cancelSetup={props.cancelSetup}
+                resetSetup={props.resetSetup}
+                freezeInput={props.freezeInput}
+                onClose={props.onClose}
+                statusText={props.statusText}
+                indicatorStatus={props.indicatorStatus}
+                statusError={props.statusError}
+                connectionHealth={props.connectionHealth}
+                connectorNameAction={props.connectorNameAction}
+            />
+            <div className={style.body_container}>
+                {props.alias && (
+                    <div className={style.section}>
+                        <div className={classNames(style.section_layout, style.body_section_layout)}>
+                            <TextField
+                                inputRef={props.alias.inputRef}
+                                data-testid="salesforce-alias"
+                                name={props.alias.name ?? 'Attached Database Alias'}
+                                caption={props.alias.caption ?? 'Name saved in login history and used to address this attached database in the shell'}
+                                value={props.alias.value}
+                                onChange={props.alias.onChange}
+                                placeholder="Alias"
+                                leadingVisual={() => <div>AS</div>}
+                                validation={props.alias.validation}
+                                logContext={LOG_CTX}
+                                disabled={props.freezeInput}
+                                readOnly={props.freezeInput}
+                            />
+                        </div>
+                    </div>
+                )}
+                <div className={style.section}>
+                    <div className={classNames(style.section_layout, style.body_section_layout)}>
+                        <TextField
+                            name={props.connector === ConnectorType.DBCOM ? "Service URL" : "Salesforce Instance URL"}
+                            data-testid="salesforce-instance-url"
+                            caption={props.connector === ConnectorType.DBCOM
+                                ? "URL of the Database.com service, the login starts there"
+                                : "URL of the Salesforce Instance"}
+                            value={props.instanceUrl}
+                            onChange={props.updateInstanceUrl}
+                            placeholder={props.connector === ConnectorType.DBCOM ? "https://" : "Salesforce Instance"}
+                            leadingVisual={() => <div>URL</div>}
+                            validation={props.instanceUrlValidation}
+                            logContext={LOG_CTX}
+                            disabled={props.freezeInput}
+                            readOnly={props.freezeInput}
+                        />
+                        <TextField
+                            name="Connected App"
+                            data-testid="salesforce-app-consumer-key"
+                            caption="Setup > App Manager > [App] > Manage Consumer Details"
+                            value={props.appConsumerKey}
+                            onChange={props.updateAppConsumerKey}
+                            placeholder="Consumer Key"
+                            leadingVisual={() => <div>ID</div>}
+                            validation={props.appConsumerValidation}
+                            logContext={LOG_CTX}
+                            disabled={props.freezeInput}
+                            readOnly={props.freezeInput}
+                        />
+                        <TextField
+                            name={props.connector === ConnectorType.DBCOM ? "Login" : "Salesforce Login"}
+                            data-testid="salesforce-login"
+                            caption="Account offered as the sign-in hint"
+                            value={props.login}
+                            placeholder=""
+                            leadingVisual={PersonIcon}
+                            onChange={props.updateLogin}
+                            readOnly={props.freezeInput}
+                            disabled={props.freezeInput}
+                            logContext={LOG_CTX}
+                        />
+                        {props.connector === ConnectorType.DBCOM && (
+                            <TextField
+                                name="Database Name"
+                                data-testid="hyper-cloud-database-name"
+                                caption="Hyper Cloud database that is queried"
+                                value={props.databaseName ?? ""}
+                                placeholder={props.defaultDatabaseName ?? ''}
+                                leadingVisual={() => <div>DB</div>}
+                                onChange={props.updateDatabaseName}
+                                readOnly={props.freezeInput}
+                                disabled={props.freezeInput}
+                                logContext={LOG_CTX}
+                            />
+                        )}
+                    </div>
+                </div>
+                <div className={style.section}>
+                    <div className={classNames(style.section_layout, style.body_section_layout)}>
+                        <TextField
+                            name="Data Cloud Instance URL"
+                            data-testid="salesforce-data-cloud-instance-url"
+                            caption="URL of the Data Cloud instance derived from the access token"
+                            value={props.dataCloudInstanceUrl}
+                            placeholder=""
+                            leadingVisual={() => <div>URL</div>}
+                            readOnly
+                            disabled
+                            logContext={LOG_CTX}
+                        />
+                        <TextField
+                            name="Data Cloud Tenant ID"
+                            data-testid="salesforce-data-cloud-tenant-id"
+                            caption="Tenant id for Data Cloud apis derived from the access token"
+                            value={props.dataCloudTenantId}
+                            placeholder=""
+                            leadingVisual={() => <div>ID</div>}
+                            readOnly
+                            disabled
+                            logContext={LOG_CTX}
+                        />
+                    </div>
+                </div>
+                <div className={style.section}>
+                    <div className={classNames(style.section_layout, style.body_section_layout)}>
+                        <TextField
+                            name="Core Access Token"
+                            data-testid="salesforce-core-access-token"
+                            caption="Access Token for Salesforce Core"
+                            value={props.coreAccessToken}
+                            placeholder=""
+                            leadingVisual={KeyIcon}
+                            readOnly
+                            disabled
+                            logContext={LOG_CTX}
+                        />
+                        <TextField
+                            name="Data Cloud Access Token"
+                            data-testid="salesforce-data-cloud-access-token"
+                            caption="Raw Data Cloud JWT"
+                            value={props.dataCloudAccessToken}
+                            placeholder=""
+                            leadingVisual={KeyIcon}
+                            readOnly
+                            disabled
+                            logContext={LOG_CTX}
+                        />
+                        <TextField
+                            name="Core Tenant ID"
+                            data-testid="salesforce-core-tenant-id"
+                            caption="Tenant id for core apis"
+                            value={props.coreTenantId}
+                            placeholder=""
+                            leadingVisual={() => <div>ID</div>}
+                            readOnly
+                            disabled
+                            logContext={LOG_CTX}
+                        />
+                    </div>
+                </div>
+            </div>
+        </div>
+    );
+};
+
+/// Is the text an http or https URL? The login opens it in a popup and requests its token endpoint.
+function isHttpUrl(text: string): boolean {
+    try {
+        const url = new URL(text);
+        return url.protocol === 'https:' || url.protocol === 'http:';
+    } catch {
+        return false;
+    }
+}
+
+export const SalesforceConnectorSettings: React.FC<Props> = (props: Props) => {
+    // Resolve connection state
+    const connectionState = useConnection(props.connectionId);
+    const connectionSetup = useConnectionSetup(props.connectionId);
+    const { saving } = useConnectionSave(props.connectionId);
+    const salesforceConnection = getSalesforceConnectionDetails(connectionState);
+    const defaultDatabaseName = useOptionalRuntime()?.core.hyperCloudDefaultDatabaseName() ?? '';
+    const paramsKey = CONNECTOR_INFOS[props.connector].paramsKey as 'salesforce' | 'dbcom';
+    const isDbcomConnector = props.connector === ConnectorType.DBCOM;
+    const editableParams = connectionState?.paramsDraft ?? connectionState?.params;
+    const salesforceParams = editableParams && paramsKey in editableParams ? (editableParams as Record<typeof paramsKey, connection.SalesforceConnectionParams>)[paramsKey] : undefined;
+
+    const buildPageState = (params: connection.SalesforceConnectionParams | undefined): PageState => ({
+        instanceUrl: params?.instanceUrl ?? "",
+        appConsumerKey: params?.appConsumerKey ?? "",
+        login: params?.login ?? "",
+        databaseName: params?.databaseName ?? defaultDatabaseName,
+    });
+    const [pageState, setPageState] = useConnectionDraftForm(props.connectionId,
+        params => buildPageState(params && paramsKey in params ? (params as Record<typeof paramsKey, connection.SalesforceConnectionParams>)[paramsKey] : undefined),
+        ({ databaseName, ...form }) => connectionParamsOf(CONNECTOR_INFOS[props.connector], {
+            ...salesforceParams,
+            ...form,
+            appConsumerSecret: salesforceParams?.appConsumerSecret ?? '',
+            ...(isDbcomConnector ? { databaseName } : {}),
+        }));
+    const updateInstanceUrl: React.ChangeEventHandler<HTMLInputElement> = ev => setPageState(s => ({ ...s, instanceUrl: ev.target.value }));
+    const updateAppConsumerKey: React.ChangeEventHandler<HTMLInputElement> = ev => setPageState(s => ({ ...s, appConsumerKey: ev.target.value }));
+    const updateLogin: React.ChangeEventHandler<HTMLInputElement> = ev => setPageState(s => ({ ...s, login: ev.target.value }));
+    const updateDatabaseName: React.ChangeEventHandler<HTMLInputElement> = ev => setPageState(s => ({ ...s, databaseName: ev.target.value }));
+
+    // Maintain setting validations
+    const [instanceUrlValidation, setInstanceUrlValidation] = React.useState<TextFieldValidationStatus>({
+        type: VALIDATION_UNKNOWN,
+        value: null
+    });
+    const [appConsumerValidation, setAppConsumerValidation] = React.useState<TextFieldValidationStatus>({
+        type: VALIDATION_UNKNOWN,
+        value: null
+    });
+    React.useEffect(() => {
+        setInstanceUrlValidation({ type: VALIDATION_UNKNOWN, value: null });
+        setAppConsumerValidation({ type: VALIDATION_UNKNOWN, value: null });
+    }, [connectionState?.paramsDraft]);
+
+    const setupParams = React.useMemo<connection.SalesforceConnectionParams>(() => ({
+        instanceUrl: pageState.instanceUrl,
+        appConsumerKey: pageState.appConsumerKey,
+        appConsumerSecret: salesforceParams?.appConsumerSecret ?? '',
+        login: pageState.login,
+        ...(isDbcomConnector ? { databaseName: pageState.databaseName } : {}),
+    }), [pageState, salesforceParams?.appConsumerSecret, isDbcomConnector]);
+    const setupConnection = async () => {
+        let validationSucceeded = true;
+        const urlName = isDbcomConnector ? "Service URL" : "Instance URL";
+        if (pageState.instanceUrl == "") {
+            validationSucceeded = false;
+            setInstanceUrlValidation({ type: VALIDATION_ERROR, value: `${urlName} cannot be empty` });
+        } else if (!isHttpUrl(pageState.instanceUrl)) {
+            validationSucceeded = false;
+            setInstanceUrlValidation({ type: VALIDATION_ERROR, value: `${urlName} must be an http(s) URL` });
+        } else {
+            setInstanceUrlValidation({ type: VALIDATION_UNKNOWN, value: null });
+        }
+        if (pageState.appConsumerKey === "") {
+            validationSucceeded = false;
+            setAppConsumerValidation({ type: VALIDATION_ERROR, value: "Connected App cannot be empty" });
+        } else {
+            setAppConsumerValidation({ type: VALIDATION_UNKNOWN, value: null });
+        }
+        if (!validationSucceeded) return;
+        // The setup updates the connection state with the failure details
+        await connectionSetup.run(connectionParamsOf(CONNECTOR_INFOS[props.connector], setupParams));
+    };
+    const cancelSetup = connectionSetup.cancel;
+    const resetSetup = connectionSetup.reset;
+
+    // Saving writes the settings into every workbook that uses the connection
+    const freezeInput = saving || connectionState?.connectionHealth === ConnectionHealth.CONNECTING;
+
+    // The view summarizes the tokens, the page asks the runtime for them while it shows them. The tokens are opaque
+    // JSON of the runtime.
+    const runtime = useOptionalRuntime();
+    const oauthState = salesforceConnection?.connector.kind === 'salesforce' ? salesforceConnection.connector.oauthState : null;
+    const coreSummary = oauthState?.coreAccessToken ?? null;
+    const dcSummary = oauthState?.dataCloudAccessToken ?? null;
+    // The summaries change with the tokens
+    const secrets = React.useMemo(() => {
+        return props.connectionId != null && (coreSummary != null || dcSummary != null) ? runtime?.revealConnectionSecrets(props.connectionId) ?? null : null;
+    }, [runtime, props.connectionId, coreSummary, dcSummary]);
+    const coreAccessToken = secrets?.coreAccessToken == null ? null : JSON.parse(secrets.coreAccessToken);
+    const dcAccessToken = secrets?.dataCloudAccessToken == null ? null : JSON.parse(secrets.dataCloudAccessToken);
+
+    // Lock any changes?
+    return (
+        <SalesforceConnectionSettingsPage
+            connectionState={connectionState}
+            connector={props.connector}
+            wrongPlatform={false}
+            freezeInput={freezeInput}
+            instanceUrl={pageState.instanceUrl}
+            appConsumerKey={pageState.appConsumerKey}
+            login={pageState.login}
+            databaseName={pageState.databaseName}
+            defaultDatabaseName={defaultDatabaseName}
+            coreAccessToken={coreAccessToken?.accessToken ?? ''}
+            dataCloudAccessToken={dcAccessToken?.jwt?.raw ?? ''}
+            dataCloudInstanceUrl={dcSummary?.instanceUrl ?? ''}
+            coreTenantId={dcSummary?.tenantId ?? ''}
+            dataCloudTenantId={dcSummary?.tenantId ?? ''}
+            instanceUrlValidation={instanceUrlValidation}
+            appConsumerValidation={appConsumerValidation}
+            updateInstanceUrl={updateInstanceUrl}
+            updateAppConsumerKey={updateAppConsumerKey}
+            updateLogin={updateLogin}
+            updateDatabaseName={updateDatabaseName}
+            setupConnection={setupConnection}
+            cancelSetup={cancelSetup}
+            resetSetup={resetSetup}
+            onClose={props.onClose}
+        />
+    );
+};
