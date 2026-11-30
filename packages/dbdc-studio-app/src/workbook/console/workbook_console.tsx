@@ -2,7 +2,7 @@ import * as React from 'react';
 import * as styles from './workbook_console.module.css';
 import type { EditorView } from '@codemirror/view';
 
-import { useScriptReferences } from '@akohn/dashql-react/hooks';
+import { useOptionalRuntime, useScriptReferences } from '@akohn/dashql-react/hooks';
 import { useScriptModel } from '@akohn/dashql-react/models/script_model';
 import type { ConnectionState } from '@akohn/dashql/platform/connections/connection_state';
 import { scriptDisplayName } from '@akohn/dashql/platform/workbook/script_types';
@@ -63,6 +63,19 @@ export function WorkbookConsole(props: WorkbookConsoleProps): React.ReactElement
         focusScript.current = outcome.id;
         selection.select(workbookId, outcome.id);
     }, [modifyWorkbookScripts, workbookScripts, selection, workbookId]);
+    // A workbook always shows a tab: a new workbook, or one whose last script was deleted, gets an empty script. Not
+    // the greeter, its first script would promote it, and not a read-only workbook. The runtime holds the scripts as
+    // they are now, a second run of the effect before the render, e.g. in strict mode, sees the created script.
+    const runtime = useOptionalRuntime();
+    const needsFirstScript = !readOnly && !workbookScripts.ephemeral && scriptOrder.length === 0;
+    React.useEffect(() => {
+        if (!needsFirstScript || runtime == null) return;
+        runtime.flush();
+        const live = runtime.store.get('workbook', workbookId) as WorkbookScripts | null;
+        if (live == null || live.ephemeral || live.scriptOrder.length > 0) return;
+        const outcome = runtime.dispatch({ workbook: workbookId }, createScriptAction(live, {}));
+        if (outcome.ok && typeof outcome.id === 'number') selection.select(workbookId, outcome.id);
+    }, [needsFirstScript, runtime, selection, workbookId]);
 
     const model = useScriptModel(workbookId, selectedKey);
     const scriptKey = model?.script.scriptKey ?? null;
