@@ -1,17 +1,60 @@
-/* The side panel of a query link: cards on the page background of the app, in the colors of the dbcom flavor. The
-   cards follow the sections of the service pages (service_page.module.css). */
+/* The side panel of a query link in the look of the app: the dark chrome of the dbcom flavor with the wordmark on top,
+   the stage below it a card in front of the chrome like the pages of the app (service_page.module.css), and the
+   sections of the query as cards on the stage. */
 
-.page {
+.frame {
     box-sizing: border-box;
     min-height: 100vh;
     display: flex;
     flex-direction: column;
-    gap: 10px;
-    padding: 10px;
-    background: var(--page_background, var(--color_bg_pane));
+    /* The gradient of the chrome, the backdrop of the app (app/backdrop.module.css) */
+    background: var(--background, var(--chrome_bg_100));
     color: var(--color_fg);
     font-family: var(--font_family);
     font-size: var(--font_size_small);
+}
+
+.top_bar {
+    color-scheme: dark;
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    height: 40px;
+    padding: 0 14px;
+    color: hsl(186, 20%, 82%);
+}
+
+.brand {
+    display: flex;
+    align-items: center;
+    /* The wordmark draws in the color of the text, white on the chrome like the top bar of the app */
+    color: #fff;
+}
+
+.top_bar_separator {
+    width: 1px;
+    height: 14px;
+    background: hsla(186, 30%, 80%, 0.25);
+}
+
+.top_bar_label {
+    font-size: var(--font_size_small);
+    font-weight: 500;
+    letter-spacing: 0.01em;
+}
+
+.stage {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 10px;
+    /* A card in front of the chrome, its top corners round */
+    border-radius: var(--border_radius) var(--border_radius) 0 0;
+    border-top: 1px solid var(--color_border);
+    background: var(--page_background, var(--color_bg_pane));
 }
 
 .card {
@@ -30,16 +73,8 @@
     padding: 12px 14px 10px;
 }
 
-.eyebrow {
-    color: var(--color_fg_muted);
-    font-size: var(--font_size_caption);
-    font-weight: 500;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-}
-
 .title {
-    margin: 2px 0 0;
+    margin: 0;
     font-size: var(--font_size_body);
     font-weight: 600;
     overflow-wrap: anywhere;

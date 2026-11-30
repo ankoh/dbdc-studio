@@ -149,8 +149,9 @@ dev). The page test `dbcom_connection` copies the link of a script on the mock o
 
 ## The embed
 
-`entrypoints/embed.html`, `src/embed/embed_main.tsx`: the query as cards in the style of the app (the dbcom flavor,
-the sections of the service pages). It runs a runtime of DashQL of its own (`embed_runtime.tsx`): the core, the
+`entrypoints/embed.html`, `src/embed/embed_main.tsx`: the query in the look of the app (the dbcom flavor): the dark
+chrome with the wordmark of Database.com on top, below it a stage like the page card of the app with the query as
+cards (the sections of the service pages), light or dark with the color scheme of the client. It runs a runtime of DashQL of its own (`embed_runtime.tsx`): the core, the
 embedded Hyper of the app and the http client of the browser, no storage, workbooks, OAuth or catalog. The token of the
 fragment becomes a Hyper-over-HTTP connection (`V3_HTTP`): the endpoint of the Data Cloud tenant, the token and the
 tenant as `authorization` and `audience` in `metadata`, `hyper.cloud:<db>` as `lakehouse` in `attachedDatabases`,

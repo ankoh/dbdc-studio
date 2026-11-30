@@ -17,6 +17,7 @@ import { TableDetails } from '@akohn/dashql-react/components/query_result/query_
 import { hasQueryProgress } from '@akohn/dashql-react/components/query_progress/query_progress_panel';
 import { classNames } from '@akohn/dashql-react/dom/classnames';
 
+import { APP_BRAND, BrandLogo } from '../config/brand.js';
 import { QueryProgressPanel } from '../results/query_progress_panel.js';
 import { QueryResultView } from '../results/query_result_view.js';
 import { EmbedRuntimeProvider } from './embed_runtime.js';
@@ -91,10 +92,26 @@ export function EmbedPage({ input }: { input: EmbedInput }) {
         );
     }
     return (
-        <div className={styles.page}>
-            <QueryCard link={link} />
-            {body}
+        <div className={styles.frame}>
+            <TopBar />
+            <main className={styles.stage}>
+                <QueryCard link={link} />
+                {body}
+            </main>
         </div>
+    );
+}
+
+/// The dark chrome of the app above the stage: the wordmark of Database.com and what the panel shows
+function TopBar() {
+    return (
+        <header className={styles.top_bar}>
+            <span className={styles.brand} role="img" aria-label={APP_BRAND.displayName}>
+                <BrandLogo height={13} ariaHidden />
+            </span>
+            <span className={styles.top_bar_separator} aria-hidden="true" />
+            <span className={styles.top_bar_label}>Query</span>
+        </header>
     );
 }
 
@@ -102,7 +119,6 @@ function QueryCard({ link }: { link: EmbedLink | null }) {
     return (
         <section className={styles.card}>
             <header className={styles.card_header}>
-                <div className={styles.eyebrow}>Database.com Query</div>
                 <h1 className={styles.title}>{link?.title ?? 'Query'}</h1>
                 {link !== null && (
                     <div className={styles.meta}>
