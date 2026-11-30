@@ -14,11 +14,14 @@ export interface NewScript {
     text?: string;
     /// The connection, the one of the neighbors of the script without one
     connectionId?: string | null;
+    /// The base of the file name, a random one without one
+    base?: string;
 }
 
-/// The action that creates a script of a workbook. The base of its file name is random, the runtime makes it unique.
+/// The action that creates a script of a workbook. The base of its file name is random unless the script names one, the
+/// runtime makes it unique.
 export function createScriptAction(workbook: Pick<WorkbookScripts, 'scriptOrder'>, script: NewScript): WorkbookAction {
-    const base = randomScriptName(new Set(workbook.scriptOrder.map(scriptDisplayName)));
+    const base = script.base ?? randomScriptName(new Set(workbook.scriptOrder.map(scriptDisplayName)));
     return {
         kind: 'createScript',
         value: {

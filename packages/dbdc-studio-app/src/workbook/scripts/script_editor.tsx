@@ -2,7 +2,7 @@ import * as React from 'react';
 import * as styles from './script_editor.module.css';
 
 import { EditorView } from '@codemirror/view';
-import { ChangeSpec, Compartment, EditorSelection, StateEffect, EditorState } from '@codemirror/state';
+import { ChangeSpec, Compartment, EditorSelection, StateEffect, EditorState, Transaction } from '@codemirror/state';
 
 import { CodeMirror, createCodeMirrorExtensions } from '../editor/codemirror.js';
 import { DashQLProcessorPlugin, DashQLUpdateEffect, type DashQLParameterClick } from '../editor/dashql_processor.js';
@@ -22,7 +22,11 @@ const LOG_CTX = "workbook_editor";
 
 export interface ScriptEditorProps {
     workbookId: string;
-    scriptKey: number;
+    /// The script, null for a draft of a script that doesn't exist yet
+    scriptKey: number | null;
+    /// The first change of a draft, with its text and the cursor. The script that it creates takes over the editor
+    /// when it gets the same React key: the editor keeps the focus, the keys typed meanwhile go to the script.
+    onDraftChange?: (text: string, cursor: number) => void;
     className?: string;
     autoHeight?: boolean;
     lineWrapping?: boolean;
@@ -68,9 +72,19 @@ export const ScriptEditor: React.FC<ScriptEditorProps> = (props) => {
     const modifyScripts = useDispatch({ workbook: props.workbookId });
     const runtime = useOptionalRuntime();
     const readOnly = scripts != null && isCloudPreview(scripts);
+    // A change of the draft creates the script once, the editor has no script until the script is bound
+    const onDraftChange = React.useRef(props.onDraftChange);
+    React.useLayoutEffect(() => { onDraftChange.current = props.onDraftChange; });
+    const draftReported = React.useRef(false);
     const extraExtensions = React.useMemo(() => [
         ...(props.lineWrapping ? LINE_WRAPPING_EXTENSIONS : []),
         READ_ONLY.of(EditorState.readOnly.of(readOnly)),
+        EditorView.updateListener.of(update => {
+            if (!update.docChanged || draftReported.current || onDraftChange.current == null) return;
+            if (update.state.field(DashQLProcessorPlugin).scriptSession != null) return;
+            draftReported.current = true;
+            onDraftChange.current(update.state.doc.toString(), update.state.selection.main.head);
+        }),
     ], [props.lineWrapping, readOnly]);
 
     const scriptData = dependencies.useScript(props.scriptKey);
@@ -80,7 +94,7 @@ export const ScriptEditor: React.FC<ScriptEditorProps> = (props) => {
     // The runtime analyzes the outdated scripts that the editors show: the selected one right away, the others once
     // the changes pause (`visible_scripts` of the runtime crate)
     React.useEffect(() => {
-        if (runtime == null) return;
+        if (runtime == null || props.scriptKey == null) return;
         const scriptKey = props.scriptKey;
         modifyScripts({ kind: 'showScript', value: { scriptKey, selected } });
         return () => { modifyScripts({ kind: 'hideScript', value: { scriptKey, selected } }); };
@@ -95,7 +109,12 @@ export const ScriptEditor: React.FC<ScriptEditorProps> = (props) => {
         if (config == null || view == null || scriptData == null) return;
         // Binding a script replaces the editor state, which has to keep the extensions of the mount
         const createExtensions = () => [...dependencies.createCodeMirrorExtensions(), ...extraExtensions];
+        // A draft keeps what was typed since it created the script, binding the script replaces the document
+        const draft = view.state.field(DashQLProcessorPlugin).scriptSession == null
+            ? { text: view.state.doc.toString(), cursor: view.state.selection.main.head }
+            : null;
         updateEditor(view, runtime, scriptData, selected, modifyScripts, logger, config, createExtensions, props.onNavigateToScript, props.onParameterClick);
+        if (draft != null) restoreDraft(view, draft.text, draft.cursor);
     });
     React.useEffect(() => bindScript(), [
         config,
@@ -148,6 +167,27 @@ export const ScriptEditor: React.FC<ScriptEditorProps> = (props) => {
         </div>
     );
 };
+
+/// Type the text of a draft into the editor of its script, e.g. the keys after the one that created the script, and put
+/// the cursor where the draft had it. The change goes to the runtime like a paste.
+function restoreDraft(view: EditorView, text: string, cursor: number) {
+    const current = view.state.doc.toString();
+    let changes: ChangeSpec | undefined = undefined;
+    if (current !== text) {
+        let prefix = 0;
+        const maxPrefix = Math.min(current.length, text.length);
+        while (prefix < maxPrefix && current.charCodeAt(prefix) === text.charCodeAt(prefix)) ++prefix;
+        let suffix = 0;
+        const maxSuffix = maxPrefix - prefix;
+        while (suffix < maxSuffix && current.charCodeAt(current.length - 1 - suffix) === text.charCodeAt(text.length - 1 - suffix)) ++suffix;
+        changes = { from: prefix, to: current.length - suffix, insert: text.slice(prefix, text.length - suffix) };
+    }
+    view.dispatch({
+        changes,
+        selection: EditorSelection.cursor(Math.min(cursor, text.length)),
+        annotations: changes == null ? undefined : Transaction.userEvent.of('input.paste'),
+    });
+}
 
 /// Bring the editor up to date with a script. `resync` compares the document with the text of the session also when the
 /// update of the script didn't move, e.g. after an event of the editor was stale.

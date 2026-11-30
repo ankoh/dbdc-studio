@@ -2,7 +2,7 @@ import * as React from 'react';
 import * as styles from './console_layout.module.css';
 
 import { Button, IconButton, ButtonSize, ButtonVariant } from '@akohn/dashql-react/components/button';
-import { PlusIcon } from '@akohn/dashql-react/components/symbol_icon';
+import { PlusIcon, XIcon } from '@akohn/dashql-react/components/symbol_icon';
 import { SegmentedControl, SegmentedControlSize } from '@akohn/dashql-react/components/segmented_control';
 import { VerticalSplit } from '@akohn/dashql-react/components/vertical_split';
 import { classNames } from '@akohn/dashql-react/dom/classnames';
@@ -13,6 +13,8 @@ export interface ConsoleTab {
     scriptKey: number;
     /// The name of the script
     label: string;
+    /// A script that doesn't exist yet, e.g. the first one of the greeter: there is nothing to delete
+    draft?: boolean;
 }
 
 export interface ConsoleLayoutProps {
@@ -24,6 +26,8 @@ export interface ConsoleLayoutProps {
     onSelectTab: (scriptKey: number) => void;
     /// Add a script after the others. Without it, e.g. in a read-only workbook, the strip has no button.
     onAddTab?: () => void;
+    /// Delete the script of a tab. Without it, e.g. in a read-only workbook, the tabs have no button to close them.
+    onCloseTab?: (scriptKey: number) => void;
     // The parts of the active tab are slots, they read the runtime
     /// The header of the script above its editor: its name, its connection and its menu
     header: () => React.ReactNode;
@@ -69,7 +73,7 @@ function useCompactPane(activeTab: number | null, runKey: number | null): [Conso
 /// The console of a workbook: the scripts as tabs, the editor of the active one over its results, and a sidebar on the
 /// right. A compact window shows one of them at a time, a segmented control picks it (docs/design/narrow_layouts.md).
 export function ConsoleLayout(props: ConsoleLayoutProps): React.ReactElement {
-    const { tabs, activeTab, onSelectTab, onAddTab } = props;
+    const { tabs, activeTab, onSelectTab, onAddTab, onCloseTab } = props;
     const compact = useMediaQuery(COMPACT_WIDTH_QUERY);
     const [pane, setPane] = useCompactPane(activeTab, props.runKey ?? null);
     const panes = props.sidebar == null ? PANES.filter(([value]) => value !== ConsolePane.Sidebar) : PANES;
@@ -99,21 +103,38 @@ export function ConsoleLayout(props: ConsoleLayoutProps): React.ReactElement {
         <div className={styles.console} data-testid="workbook-console">
             <div className={styles.tab_bar}>
                 <div className={styles.tabs} role="tablist" aria-label="Scripts">
-                    {tabs.map(tab => (
-                        <button
-                            key={tab.scriptKey}
-                            type="button"
-                            role="tab"
-                            className={classNames(styles.tab, tab.scriptKey === activeTab && styles.tab_active)}
-                            aria-selected={tab.scriptKey === activeTab}
-                            title={tab.label}
-                            data-testid="console-tab"
-                            data-script-key={tab.scriptKey}
-                            onClick={() => onSelectTab(tab.scriptKey)}
-                        >
-                            {tab.label}
-                        </button>
-                    ))}
+                    {tabs.map(tab => {
+                        const closable = onCloseTab != null && !tab.draft;
+                        return (
+                            // The button that closes the tab sits next to the tab, a button can't hold another one
+                            <div key={tab.scriptKey} className={classNames(styles.tab, tab.scriptKey === activeTab && styles.tab_active)}>
+                                <button
+                                    type="button"
+                                    role="tab"
+                                    className={classNames(styles.tab_label, closable && styles.tab_label_closable)}
+                                    aria-selected={tab.scriptKey === activeTab}
+                                    title={tab.label}
+                                    data-testid="console-tab"
+                                    data-script-key={tab.scriptKey}
+                                    onClick={() => onSelectTab(tab.scriptKey)}
+                                >
+                                    {tab.label}
+                                </button>
+                                {closable && (
+                                    <button
+                                        type="button"
+                                        className={styles.tab_close}
+                                        aria-label={`Delete ${tab.label}`}
+                                        title="Delete script"
+                                        data-testid="console-close-tab"
+                                        onClick={() => onCloseTab(tab.scriptKey)}
+                                    >
+                                        <XIcon size={12} />
+                                    </button>
+                                )}
+                            </div>
+                        );
+                    })}
                 </div>
                 {onAddTab != null && (
                     <IconButton size={ButtonSize.Small} variant={ButtonVariant.Invisible} className={styles.add_tab}

@@ -28,23 +28,72 @@
 }
 
 .tab {
+    position: relative;
+    display: flex;
     flex: 0 0 auto;
+    align-items: stretch;
     max-width: 220px;
-    padding: 0 14px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    border: none;
     border-right: 1px solid var(--color_border);
-    background: transparent;
     color: var(--color_fg_muted);
-    font-size: var(--font_size_small);
-    cursor: pointer;
 }
 
 .tab:hover {
     background: var(--color_bg_hover);
     color: var(--color_fg);
+}
+
+.tab_label {
+    min-width: 0;
+    padding: 0 14px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    border: none;
+    background: transparent;
+    color: inherit;
+    font-size: var(--font_size_small);
+    cursor: pointer;
+}
+
+/* The button that closes the tab takes the right of the padding */
+.tab_label_closable {
+    padding-right: 2px;
+}
+
+/* The button that closes a tab shows on the active tab and on the one under the pointer, and keeps its space */
+.tab_close {
+    display: flex;
+    align-self: center;
+    align-items: center;
+    justify-content: center;
+    width: 18px;
+    height: 18px;
+    margin-right: 6px;
+    padding: 0;
+    border: none;
+    border-radius: 4px;
+    background: transparent;
+    color: var(--color_fg_muted);
+    cursor: pointer;
+    visibility: hidden;
+}
+
+.tab:hover .tab_close,
+.tab_active .tab_close,
+.tab_close:focus-visible {
+    visibility: visible;
+}
+
+.tab_close:hover {
+    background: var(--color_bg_hover);
+    color: var(--color_fg);
+}
+
+/* A touch screen has no pointer that hovers */
+@media (hover: none) {
+    .tab_close {
+        visibility: visible;
+    }
 }
 
 /* The active tab joins the pane below it */

@@ -97,17 +97,18 @@ async function expectNoOverflow(page) {
     if (scrollWidth > width) throw new Error(`The page is wider than the window: ${scrollWidth}px > ${width}px`);
 }
 
-/// Add a script to the console of the workbook and run it with what it needs, the result shows below the editor
+/// Write the first script into the draft of the greeter and run it with what it needs, the result shows below the editor
 async function runInConsole(page, text) {
     const consoleView = page.getByTestId('workbook-console');
-    await consoleView.getByTestId('console-add-script').click();
+    // The greeter shows the tab of a draft, typing into it creates the script
+    await consoleView.getByTestId('console-tab').first().waitFor();
+    await consoleView.locator('.cm-content').first().click();
+    // Key by key: the script takes over the editor of the draft, the keys after the first one go to the script
+    await page.keyboard.type(text);
     // The first script promotes the greeter to a workbook of its own, its files move. The text goes to the moved files.
     await page.waitForURL(url => url.pathname.startsWith('/workbooks/'));
-    const editor = consoleView.locator('.cm-content').first();
-    await editor.waitFor();
-    await editor.click();
-    await page.keyboard.insertText(text);
     await consoleView.locator('.cm-content').filter({ hasText: text }).waitFor();
+    if (!(await page.evaluate(() => document.activeElement?.classList.contains('cm-content')))) throw new Error('The editor lost the focus');
     await page.getByRole('button', { name: /with what it needs$/ }).click();
     await page.locator('[data-testid="execution-status"][data-phase="succeeded"]').waitFor();
 }
@@ -131,6 +132,13 @@ async function testAppConsole(page, navigate) {
     await consoleView.getByText('42', { exact: true }).last().waitFor();
     // A script on the embedded Hyper has no Slack link
     if (!(await page.getByTestId('share-on-slack').isDisabled())) throw new Error('Share on Slack is enabled on the embedded Hyper');
+    // The button of a tab deletes its script, the first tab stays
+    const tabs = consoleView.getByTestId('console-tab');
+    await consoleView.getByTestId('console-add-script').click();
+    await page.waitForFunction(() => document.querySelectorAll('[data-testid="console-tab"]').length === 2);
+    await consoleView.getByTestId('console-close-tab').last().click();
+    await page.waitForFunction(() => document.querySelectorAll('[data-testid="console-tab"]').length === 1);
+    if ((await tabs.first().getAttribute('aria-selected')) !== 'true') throw new Error('The first tab is not active after closing the second');
     await waitForScriptWrite(page, 'select 42 as answer');
     await waitForStorageIdle(page);
     await navigate();
