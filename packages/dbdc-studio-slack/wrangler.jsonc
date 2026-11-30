@@ -1,0 +1,29 @@
+// One Worker per channel, each on its own path of slack.dbdc.studio, see docs/design/slack_app.md.
+//   wrangler deploy --env dev
+// The secrets belong to the Slack app of the channel and to the Worker:
+//   wrangler secret put SLACK_SIGNING_SECRET --env dev
+//   wrangler secret put SLACK_BOT_TOKEN --env dev
+//   wrangler secret put TOKEN_SECRET --env dev        (openssl rand -base64 48)
+// TOKENS is a KV namespace of its own per channel: wrangler kv namespace create dbdc-studio-slack-dev-tokens
+{
+  "name": "dbdc-studio-slack",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-11-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "observability": { "enabled": true },
+  "env": {
+    "dev": {
+      "name": "dbdc-studio-slack-dev",
+      "routes": [{ "pattern": "slack.dbdc.studio/dev/*", "zone_name": "dbdc.studio" }],
+      "vars": {
+        "CHANNEL": "dev",
+        "APP_ORIGIN": "https://dev.dbdc.studio",
+        "WORKER_ORIGIN": "https://slack.dbdc.studio",
+        "ORG_HOST_SUFFIXES": "salesforce.com,force.com,database.com",
+        "COMMAND": "/dbdc-dev"
+      },
+      "kv_namespaces": [{ "binding": "TOKENS", "id": "613b283757ec4f05a2384b2e4bc60682" }]
+    }
+  }
+}

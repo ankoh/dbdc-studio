@@ -11,6 +11,19 @@
 /static/js/*
   Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval' blob:; worker-src 'self' blob:; connect-src 'self' blob: data: http: https: ws: wss:
 
+# The embed of a query link is framed by Slack, see docs/design/slack_app.md. A browser checks every frame above the
+# embed against the list. frame-ancestors has no effect in a <meta> policy, so it is a header. Pages serves embed.html
+# as /embed. The fragment of the embed carries a token: no referrer, no cache.
+/embed
+  Content-Security-Policy: frame-ancestors 'self' https://*.slack.com https://*.slack-gov.com https://*.slack-mcps.com https://slack-mcps-host.com
+  Cache-Control: public, max-age=0, must-revalidate
+  Referrer-Policy: no-referrer
+
+/embed.html
+  Content-Security-Policy: frame-ancestors 'self' https://*.slack.com https://*.slack-gov.com https://*.slack-mcps.com https://slack-mcps-host.com
+  Cache-Control: public, max-age=0, must-revalidate
+  Referrer-Policy: no-referrer
+
 # Vite fingerprints the files of these folders, their URLs change with their contents
 /static/assets/*
   Cache-Control: public, max-age=31536000, immutable

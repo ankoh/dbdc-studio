@@ -1,0 +1,43 @@
+load("@aspect_bazel_lib//lib:copy_to_bin.bzl", "copy_to_bin")
+load("@npm//:typescript/package_json.bzl", typescript_bin = "bin")
+load("@npm//:vitest/package_json.bzl", vitest_bin = "bin")
+load("//bazel:eslint.bzl", "eslint_test")
+
+# The Slack app of DBDC Studio, a Cloudflare Worker that turns query links into Work Objects, see
+# docs/design/slack_app.md. Wrangler bundles src/worker.ts itself when it deploys, so nothing is compiled here.
+
+_SOURCES = glob(["src/**/*.ts"])
+
+copy_to_bin(
+    name = "typecheck_inputs",
+    srcs = _SOURCES + ["tsconfig.json"],
+)
+
+typescript_bin.tsc_test(
+    name = "tsc_typecheck_test",
+    size = "small",
+    args = ["--project", "tsconfig.json"],
+    chdir = "packages/dbdc-studio-slack",
+    data = [
+        ":typecheck_inputs",
+        "//:node_modules/vitest",
+    ],
+)
+
+vitest_bin.vitest_test(
+    name = "test",
+    size = "small",
+    args = [
+        "run",
+        "--config",
+        "vitest.config.mjs",
+    ],
+    chdir = "packages/dbdc-studio-slack",
+    data = _SOURCES + [
+        "vitest.config.mjs",
+        "//:node_modules/vitest",
+    ],
+)
+
+# ESLint with the rules of the root eslint.config.mjs, see docs/agents/build_bazel_targets.md
+eslint_test()
