@@ -129,6 +129,8 @@ async function testAppConsole(page, navigate) {
     await runInConsole(page, 'select 42 as answer');
     const consoleView = page.getByTestId('workbook-console');
     await consoleView.getByText('42', { exact: true }).last().waitFor();
+    // A script on the embedded Hyper has no Slack link
+    if (!(await page.getByTestId('share-on-slack').isDisabled())) throw new Error('Share on Slack is enabled on the embedded Hyper');
     await waitForScriptWrite(page, 'select 42 as answer');
     await waitForStorageIdle(page);
     await navigate();
@@ -289,6 +291,33 @@ async function testDatabaseComConnection(page, navigate) {
         if (await collapsed.count() > 0) await collapsed.first().click();
     }
     await table.waitFor();
+
+    // Share on Slack copies the query link of the script on the connection: the org, the consumer key and the database
+    // of the connection and the text of the editor (docs/design/slack.md). The test keeps what is copied, the clipboard
+    // of a headless browser differs between the engines.
+    await page.evaluate(() => {
+        const writeText = text => { globalThis.__copiedText = text; return Promise.resolve(); };
+        Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
+    });
+    const consoleView = page.getByTestId('workbook-console');
+    // The workbook has no script yet, the first one runs on the connection of the workbook
+    await consoleView.getByTestId('console-add-script').click();
+    await page.waitForURL(url => url.pathname.startsWith('/workbooks/'));
+    const editor = consoleView.locator('.cm-content').first();
+    await editor.waitFor();
+    await editor.click();
+    await page.keyboard.insertText('select 1 as one');
+    await consoleView.locator('.cm-content').filter({ hasText: 'select 1 as one' }).waitFor();
+    const share = page.getByTestId('share-on-slack');
+    await share.click();
+    await page.locator('[data-testid="share-on-slack"][data-feedback="copied"]').waitFor();
+    const copied = new URL(await page.evaluate(() => globalThis.__copiedText));
+    const sql = new TextDecoder().decode(Uint8Array.from(atob(copied.searchParams.get('sql').replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)));
+    const expected = { origin: 'https://dev.dbdc.studio', path: '/embed', org: 'https://acme.database.com', key: 'mock-consumer-key', db: 'default' };
+    const actual = { origin: copied.origin, path: copied.pathname, org: copied.searchParams.get('org'), key: copied.searchParams.get('key'), db: copied.searchParams.get('db') };
+    if (JSON.stringify(actual) !== JSON.stringify(expected) || !sql.includes('select 1 as one')) {
+        throw new Error(`Share on Slack copied ${copied.href}, its SQL ${JSON.stringify(sql)}`);
+    }
 }
 
 /// The redirect page of OAuth without the parameters of a redirect

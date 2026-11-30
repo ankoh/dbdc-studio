@@ -1,0 +1,15 @@
+/* The label of Share on Slack, hidden on a compact window (COMPACT_WIDTH_QUERY) */
+.label,
+.failed {
+    white-space: nowrap;
+}
+
+.failed {
+    color: var(--color_danger_fg);
+}
+
+@media (max-width: 839px) {
+    .label {
+        display: none;
+    }
+}

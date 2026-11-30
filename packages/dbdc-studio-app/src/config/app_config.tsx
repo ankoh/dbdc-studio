@@ -21,10 +21,17 @@ export interface DatabaseComConfig {
     appConsumerKey?: string;
 }
 
+/// The Slack app, see docs/design/slack.md
+export interface SlackConfig {
+    /// The origin of the app whose Slack app unfurls the query links, e.g. https://dev.dbdc.studio
+    linkOrigin?: string;
+}
+
 export interface AppConfig {
     settings?: AppSettings;
     connectors?: ConnectorConfigs;
     dbcom?: DatabaseComConfig;
+    slack?: SlackConfig;
 }
 
 export interface AppConfigResult {

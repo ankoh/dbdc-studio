@@ -127,6 +127,16 @@ The connect link is signed with HMAC (same secret, another HKDF key) and names t
 expires after 30 minutes. Someone who gets another user's connect link and logs in with it connects *their own* login
 to that Slack user. Slack shows the link only to the viewer.
 
+## Share on Slack in the app
+
+The bar of a workbook has **Share on Slack** (`src/workbook/views/share_on_slack_button.tsx`): it copies the query link
+of the selected script, to be pasted into a message. It is enabled for a script on a Database.com connection, whose
+params name the org (`instanceUrl`), the consumer key, the database and the login hint of the link. The text is the
+text of the editor as it is, also when it wasn't run; the title is the name of the script. `src/embed/query_link.ts`
+writes the parameters in the order of the Worker, so the copied link is already the normalized one, and the link
+origin is `slack.linkOrigin` of `static/config.json` (`https://dev.dbdc.studio` while there is only the Slack app of
+dev). The page test `dbcom_connection` copies the link of a script on the mock of Database.com.
+
 ## The slash command
 
 - `/dbdc-dev connect <org url> <consumer key> [database]`: makes the org the one of your links, answers with a connect
@@ -208,6 +218,4 @@ answer CORS for `https://dev.dbdc.studio` and expose `x-hyperdb-status`, as it d
 - The slash command posts the Work Object itself (`chat.postMessage`, `chat:write`, the bot in the channel).
 - A token of at most 10 minutes in the preview URL, as Slack requires: a one-time code that the embed trades at the
   Worker, instead of the Data Cloud token of 120 minutes.
-- A "Copy Slack link" action on query results in the app: the menu is `QueryResultActionMenu` of
-  `@akohn/dashql-react`, so the action belongs into DashQL first.
 - stable and latest channels; deploying the Worker from CI; removing the records of a user who uninstalls.

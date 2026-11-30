@@ -24,6 +24,7 @@ import { WorkbookConsole, type ConsoleRevealRequest } from './console/workbook_c
 import { WorkbookConnectionAttentionContext } from './connections/workbook_connection_attention.js';
 import { WorkbookConnectionButtons } from './views/workbook_connection_buttons.js';
 import { WorkbookExecutionControls, useSkippedRunAttention, type WorkbookExecutionTarget } from './views/workbook_execution_controls.js';
+import { ShareOnSlackButton } from './views/share_on_slack_button.js';
 import { useSelectedScriptKey } from './scripts/script_selection.js';
 import { WorkbookErrors } from './scripts/workbook_errors.js';
 import { WorkbookReadOnlyContext } from './workbook_read_only.js';
@@ -190,6 +191,7 @@ export const WorkbookConsolePage = React.memo(function WorkbookConsolePage(props
                             </div>
                         )}
                         <div className={styles.bar_end}>
+                            {executionShown && <ShareOnSlackButton scriptKey={selectedScriptKey ?? null} scriptConnections={scriptConnections} />}
                             {connectionsShown && (
                                 <div className={classNames(styles.bar_group, styles.connections_group)} role="group" aria-label="Connections" data-testid="workbook-connections-group">
                                     <WorkbookConnectionButtons connections={barConnections} attention={connectionAttention?.active === true} />
