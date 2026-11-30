@@ -72,6 +72,17 @@
     margin: 6px 4px;
 }
 
+/* The title of the admin group in the wide rail */
+.group_title {
+    align-self: stretch;
+    padding: 0 8px;
+    color: var(--color_fg_muted);
+    font-size: var(--font_size_caption);
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+}
+
 .icon_flipped {
     transform: scaleX(-1);
 }
@@ -119,6 +130,7 @@
     }
     .group + .group,
     .separator,
+    .group_title,
     .button.button_upcoming,
     .button_label {
         display: none;

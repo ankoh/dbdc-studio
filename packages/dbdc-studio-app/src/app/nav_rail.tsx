@@ -8,7 +8,7 @@ import { WORKBOOK_PATH, SELECT_WORKBOOK, useRouteContext, useRouterNavigate } fr
 import { WorkbookViewMode, useWorkbookViewMode } from '../workbook/workbook_view_mode.js';
 import { classNames } from '@akohn/dashql-react/dom/classnames';
 import { useAppConfig, useAppReconfigure } from '../config/app_config.js';
-import { RAIL_PAGES, servicePath, type RailPage } from './rail_pages.js';
+import { RAIL_PAGES, servicePath, type RailGroup, type RailPage } from './rail_pages.js';
 import { useLastWorkbook } from './last_workbook.js';
 
 /// Is the pathname a page of the workspace, the workbooks and their connections?
@@ -95,9 +95,26 @@ const NavRailIcon = (props: { icon: string }) => (
     </svg>
 );
 
-/// The pages of the rail in their groups, with a separator between the groups.
-/// `groups` limits the rail to its first groups, the compact chrome shows the pages of the workspace only.
-export const NavRailPages = (props: { wide: boolean; groups?: number }): React.ReactElement => {
+/// A page of the rail as the rail and the drawer of a compact window show it
+export interface RailEntry {
+    key: string;
+    label: string;
+    icon: string;
+    /// Is the page a mock with fake data?
+    mock: boolean;
+    active: boolean;
+    /// The id of a service page, `data-rail-page` of its button
+    servicePage: string | null;
+    open: () => void;
+}
+
+/// A group of the rail with its entries
+export interface RailEntryGroup extends Omit<RailGroup, 'pages'> {
+    entries: RailEntry[];
+}
+
+/// The pages of the rail in their groups. The shell needs a workbook, without one it isn't listed.
+export function useRailEntries(): RailEntryGroup[] {
     const location = useLocation();
     const navigateTo = useNavigate();
     const { mode } = useWorkbookViewMode();
@@ -106,47 +123,55 @@ export const NavRailPages = (props: { wide: boolean; groups?: number }): React.R
     const onWorkbookPath = isWorkspacePath(location.pathname);
     const shellActive = onWorkbookPath && mode === WorkbookViewMode.Shell;
     const workspaceActive = onWorkbookPath && !shellActive;
-    const renderPage = (page: RailPage) => {
+    const entryOf = (page: RailPage): RailEntry | null => {
         switch (page.type) {
             case 'workspace':
-                return (
-                    <NavRailButton key="workspace" label="Workbooks" wide={props.wide} active={workspaceActive} aria-current={workspaceActive ? 'page' : undefined} onClick={openWorkbench}>
-                        <NavRailIcon icon="compose_24" />
-                    </NavRailButton>
-                );
+                return { key: 'workspace', label: 'Workbooks', icon: 'compose_24', mock: false, active: workspaceActive, servicePage: null, open: openWorkbench };
             case 'shell':
-                return openShell == null ? null : (
-                    <NavRailButton key="shell" label="Shell" wide={props.wide} active={shellActive} aria-current={shellActive ? 'page' : undefined} onClick={openShell}>
-                        <NavRailIcon icon="command_palette_24" />
-                    </NavRailButton>
-                );
+                return openShell == null ? null
+                    : { key: 'shell', label: 'Shell', icon: 'command_palette_24', mock: false, active: shellActive, servicePage: null, open: openShell };
             case 'service': {
                 const path = servicePath(page.page.id);
-                const active = location.pathname === path || location.pathname.startsWith(`${path}/`);
-                const label = page.page.mock ? `${page.page.label} (mock)` : page.page.label;
-                return (
-                    <NavRailButton
-                        key={page.page.id}
-                        label={props.wide ? page.page.label : label}
-                        wide={props.wide}
-                        active={active}
-                        aria-current={active ? 'page' : undefined}
-                        data-rail-page={page.page.id}
-                        onClick={() => navigateTo(path)}
-                    >
-                        <NavRailIcon icon={page.page.icon} />
-                    </NavRailButton>
-                );
+                return {
+                    key: page.page.id,
+                    label: page.page.label,
+                    icon: page.page.icon,
+                    mock: page.page.mock,
+                    active: location.pathname === path || location.pathname.startsWith(`${path}/`),
+                    servicePage: page.page.id,
+                    open: () => navigateTo(path),
+                };
             }
         }
     };
-    const groups = props.groups == null ? RAIL_PAGES : RAIL_PAGES.slice(0, props.groups);
+    return RAIL_PAGES.map(group => ({ title: group.title, bottom: group.bottom, entries: group.pages.flatMap(page => entryOf(page) ?? []) }));
+}
+
+/// The pages of the rail in their groups, with a separator between the groups.
+/// `bottom` picks the groups at the bottom of the rail, the admin, instead of the ones at the top.
+/// `groups` limits the rail to its first groups, the compact chrome shows the pages of the workspace only.
+export const NavRailPages = (props: { wide: boolean; groups?: number; bottom?: boolean }): React.ReactElement => {
+    const entries = useRailEntries().filter(group => (group.bottom ?? false) === (props.bottom ?? false));
+    const groups = props.groups == null ? entries : entries.slice(0, props.groups);
     return (
         <>
             {groups.map((group, i) => (
                 <React.Fragment key={i}>
-                    {i > 0 && <div className={styles.separator} role="separator" />}
-                    {group.map(renderPage)}
+                    {(i > 0 || props.bottom) && <div className={styles.separator} role="separator" />}
+                    {props.bottom && props.wide && group.title != null && <div className={styles.group_title}>{group.title}</div>}
+                    {group.entries.map(entry => (
+                        <NavRailButton
+                            key={entry.key}
+                            label={entry.mock && !props.wide ? `${entry.label} (mock)` : entry.label}
+                            wide={props.wide}
+                            active={entry.active}
+                            aria-current={entry.active ? 'page' : undefined}
+                            data-rail-page={entry.servicePage ?? undefined}
+                            onClick={entry.open}
+                        >
+                            <NavRailIcon icon={entry.icon} />
+                        </NavRailButton>
+                    ))}
                 </React.Fragment>
             ))}
         </>
@@ -165,6 +190,7 @@ export const NavRail = (): React.ReactElement => {
                 <NavRailPages wide={wide} />
             </div>
             <div className={styles.group}>
+                <NavRailPages wide={wide} bottom />
                 {/* The octicons show the sidebar on the right, flipped it sits on the left like the rail */}
                 <NavRailButton label={wide ? 'Collapse' : 'Expand'} wide={wide} aria-expanded={wide} onClick={toggleWide}>
                     <svg className={styles.icon_flipped} width="16px" height="16px" aria-hidden="true">

@@ -1,0 +1,84 @@
+/* File Federation is the default way to bring a lake, its tag carries the accent */
+.file_chip {
+    border-color: color-mix(in srgb, var(--color_accent_fg) 40%, transparent);
+    color: var(--color_accent_fg);
+}
+
+.recommended {
+    margin-left: 8px;
+    padding: 1px 6px;
+    border-radius: 8px;
+    background: var(--color_primary_emphasis);
+    color: var(--color_fg_on_emphasis);
+    font-size: var(--font_size_caption);
+    font-weight: 600;
+    vertical-align: 1px;
+}
+
+.method_note {
+    margin: 0;
+    color: var(--color_fg_muted);
+    font-size: var(--font_size_small);
+}
+
+.method + .method {
+    padding-top: 12px;
+    border-top: 1px solid var(--color_border_muted);
+}
+
+.connectors {
+    display: grid;
+    gap: 8px;
+    margin-top: 10px;
+}
+
+.connector {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 10px 12px;
+    border: 1px solid var(--color_border);
+    border-radius: 6px;
+    background: var(--color_bg_pane);
+    color: var(--color_fg);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.connector:hover {
+    border-color: var(--color_accent_fg);
+}
+
+.connector_name {
+    font-weight: 600;
+}
+
+.connector_detail {
+    color: var(--color_fg_muted);
+    font-size: var(--font_size_caption);
+}
+
+.catalog_link {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.url {
+    overflow-wrap: anywhere;
+}
+
+.link {
+    padding: 0;
+    border: none;
+    background: none;
+    color: var(--color_accent_fg);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.link:hover {
+    text-decoration: underline;
+}

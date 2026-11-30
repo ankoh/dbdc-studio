@@ -32,30 +32,6 @@
     gap: 8px;
 }
 
-.more_button {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 28px;
-    height: 28px;
-    padding: 0;
-    border: 1px solid transparent;
-    border-radius: var(--border_radius);
-    background: transparent;
-    color: var(--color_fg);
-    cursor: pointer;
-}
-
-.more_button:hover {
-    background-color: var(--color_bg_hover);
-    border-color: var(--color_bg_hover);
-}
-
-.more_button_active {
-    background-color: var(--chrome_bg_active);
-    border-color: var(--color_bg_hover);
-}
-
 .system_actions {
     display: flex;
     align-items: center;

@@ -299,3 +299,60 @@ export function PhaseBar(props: { phases: { name: string; value: number; color: 
         </span>
     );
 }
+
+/// Bars of one measure next to their labels, the longest bar is the largest value, e.g. the top terms of an index.
+/// One color, the values are text beside the bars.
+export function BarList(props: { items: { label: string; value: number }[]; formatValue: (value: number) => string; 'aria-label': string; mono?: boolean }): React.ReactElement {
+    const max = Math.max(1, ...props.items.map(item => item.value));
+    return (
+        <ul className={styles.bar_list} aria-label={props['aria-label']}>
+            {props.items.map(item => (
+                <li key={item.label} className={styles.bar_list_row}>
+                    <span className={props.mono ? styles.bar_list_label_mono : styles.bar_list_label}>{item.label}</span>
+                    <span className={styles.bar_list_track} aria-hidden="true">
+                        <span style={{ width: `${Math.max(1, (item.value / max) * 100)}%` }} />
+                    </span>
+                    <span className={styles.bar_list_value}>{props.formatValue(item.value)}</span>
+                </li>
+            ))}
+        </ul>
+    );
+}
+
+/// A small bar per value without axes, e.g. the scans per day in a row of a table. The labels and the total are text
+/// next to it, the bars only show the shape.
+export function Sparkline(props: { values: number[]; title: string }): React.ReactElement {
+    const max = Math.max(...props.values);
+    const width = props.values.length * 5 - 1;
+    const height = 18;
+    return (
+        <svg className={styles.sparkline} width={width} height={height} role="img" aria-label={props.title}>
+            <title>{props.title}</title>
+            {props.values.map((value, i) => {
+                const barHeight = max <= 0 ? 0 : Math.max(1.5, (value / max) * height);
+                return max <= 0
+                    ? <rect key={i} x={i * 5} y={height - 1} width={4} height={1} className={styles.sparkline_empty} />
+                    : <rect key={i} x={i * 5} y={height - barHeight} width={4} height={barHeight} rx={1} className={styles.sparkline_bar} />;
+            })}
+        </svg>
+    );
+}
+
+/// A thin bar of a value relative to the largest of a list, e.g. the instance seconds of a query in History
+export function InlineBar(props: { value: number; max: number; color: string }): React.ReactElement {
+    const share = props.max <= 0 ? 0 : props.value / props.max;
+    return (
+        <span className={styles.inline_bar} aria-hidden="true">
+            <span style={{ width: `${Math.max(2, share * 100)}%`, background: props.color }} />
+        </span>
+    );
+}
+
+/// The progress of a task, e.g. the build of an index: the track is the whole
+export function ProgressBar(props: { value: number; label: string }): React.ReactElement {
+    return (
+        <div className={styles.progress} role="progressbar" aria-label={props.label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(props.value * 100)}>
+            <span style={{ width: `${Math.min(1, props.value) * 100}%` }} />
+        </div>
+    );
+}

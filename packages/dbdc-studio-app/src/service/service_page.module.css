@@ -19,7 +19,8 @@
     overflow: hidden;
     /* The card meets the window on the right and the bottom, the corners below the stripe and next to the rail round */
     border-radius: var(--border_radius) var(--border_radius) 0 var(--border_radius);
-    background: var(--color_bg_pane_subtle);
+    /* One background behind the header and the sections, the dark page shows the gradient of the chrome through it */
+    background: var(--page_background);
 }
 
 .card::after {
@@ -43,6 +44,45 @@
     padding: 14px 20px 12px;
     border-bottom: 1px solid var(--color_border);
     background: var(--color_bg_pane);
+}
+
+.header:has(.tabs) {
+    flex-wrap: wrap;
+    padding-bottom: 0;
+}
+
+/* The tabs of the parts of a page, their underline sits on the line below the header */
+.tabs {
+    display: flex;
+    flex-basis: 100%;
+    gap: 4px;
+    margin-top: -4px;
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+
+.tab {
+    padding: 8px 10px 9px;
+    border: none;
+    border-bottom: 2px solid transparent;
+    background: none;
+    color: var(--color_fg_muted);
+    font: inherit;
+    font-size: var(--font_size_small);
+    font-weight: 500;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.tab:hover {
+    color: var(--color_fg);
+}
+
+.tab_selected,
+.tab_selected:hover {
+    border-bottom-color: var(--color_accent_fg);
+    color: var(--color_fg);
+    font-weight: 600;
 }
 
 .header_text {
@@ -138,16 +178,52 @@
         border-left: none;
         border-right: none;
     }
+    /* The header is a grid on a phone: the actions sit at the end of the line of the title, not in a bar of their own
+       below the description, and the description takes two lines at most. The text of the header is laid out as items
+       of the grid, the actions fill the hole next to the title (dense). */
     .header {
-        flex-wrap: wrap;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        grid-auto-flow: row dense;
         align-items: center;
-        padding: 12px 12px 10px;
+        gap: 0 8px;
+        padding: 10px 12px;
+    }
+    .header:has(.tabs) {
+        padding-bottom: 0;
+    }
+    .header_text {
+        display: contents;
+    }
+    .back,
+    .description,
+    .tabs {
+        grid-column: 1 / -1;
+    }
+    .back {
+        justify-self: start;
+    }
+    .title_row {
+        grid-column: 1;
+        gap: 8px;
+    }
+    .title {
+        font-size: 1.1rem;
     }
     .header_actions {
-        width: 100%;
+        grid-column: 2;
+        gap: 6px;
     }
-    .header_actions > * {
-        flex: 1;
+    .description {
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+        margin-top: 2px;
+        font-size: var(--font_size_caption);
+    }
+    .tabs {
+        margin-top: 2px;
     }
     .content {
         padding: 12px 8px calc(12px + var(--safe_area_bottom, 0px));
@@ -185,6 +261,7 @@
     display: flex;
     align-items: center;
     gap: 6px;
+    font-size: var(--font_size_small);
 }
 
 .section_body {
@@ -237,49 +314,42 @@
     font-size: var(--font_size_caption);
 }
 
+/* A phone shows the tiles in one row that scrolls sideways, they snap to the gutter. The next tile peeks in at the end
+   of the row, so that the row shows that there is more. The row reaches the edges of the card, the tiles keep to the
+   gutter of the content. */
 @media only screen and (max-width: 839px) {
     .stat_tiles {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
+        grid-template-columns: none;
+        grid-auto-flow: column;
+        grid-auto-columns: minmax(136px, 40%);
         gap: 8px;
+        margin: 0 -8px;
+        padding: 0 8px;
+        overflow-x: auto;
+        scroll-snap-type: x mandatory;
+        scroll-padding: 0 8px;
+        scrollbar-width: none;
     }
     .stat_tile {
         padding: 10px 12px;
+        scroll-snap-align: start;
+    }
+    .stat_label {
+        font-size: var(--font_size_badge);
     }
     .stat_value {
-        font-size: 1.2rem;
+        margin-top: 4px;
+        font-size: 1.15rem;
     }
 }
 
 /* Status */
 
 .status_dot {
-    display: inline-grid;
-    place-items: center;
+    display: inline-flex;
     flex-shrink: 0;
     width: 14px;
     height: 14px;
-    border-radius: 50%;
-    font-size: 9px;
-    font-weight: 700;
-    line-height: 1;
-    color: var(--color_fg_on_emphasis);
-    background: var(--color_neutral_emphasis);
-}
-
-.status_dot[data-status='good'] {
-    background: var(--color_success_emphasis);
-}
-
-.status_dot[data-status='warning'] {
-    background: var(--color_attention_fg);
-}
-
-.status_dot[data-status='critical'] {
-    background: var(--color_danger_emphasis);
-}
-
-.status_dot[data-status='running'] {
-    background: var(--color_accent_fg);
 }
 
 .status_label {
@@ -325,6 +395,12 @@
     text-overflow: ellipsis;
 }
 
+/* A column that takes the rest of the width: without a width of its own its text would widen the table */
+.table td.cell_fill {
+    width: 100%;
+    max-width: 0;
+}
+
 .table tbody tr:last-child td {
     border-bottom: none;
 }
@@ -358,9 +434,12 @@
     outline-offset: -2px;
 }
 
-.row_selected td,
-.row_selected .list_button {
+.row_selected,
+.row_selected .list_button,
+.row_selected:hover td,
+.row_selected .list_button:hover {
     background: var(--color_bg_selected);
+    color: var(--color_fg);
 }
 
 .table_empty {
@@ -478,6 +557,20 @@
     margin: 0;
     min-width: 0;
     overflow-wrap: anywhere;
+}
+
+/* A phone puts the label above its value, a long value like a URL gets the whole width */
+@media only screen and (max-width: 839px) {
+    .key_values {
+        grid-template-columns: minmax(0, 1fr);
+        row-gap: 2px;
+    }
+    .key_values dt {
+        font-size: var(--font_size_caption);
+    }
+    .key_values dt:not(:first-child) {
+        margin-top: 8px;
+    }
 }
 
 /* Toolbar */

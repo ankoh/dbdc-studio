@@ -1,0 +1,37 @@
+/* Users and roles: the roles as a list next to the grants and the members of the selected one */
+
+.role_tree {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.role_button {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    width: 100%;
+    padding: 6px 8px;
+    border: none;
+    border-radius: 6px;
+    background: none;
+    color: var(--color_fg);
+    font: inherit;
+    font-size: var(--font_size_small);
+    text-align: left;
+    cursor: pointer;
+}
+
+.role_button:hover {
+    background: var(--color_bg_hover);
+}
+
+.role_selected,
+.role_selected:hover {
+    background: var(--color_bg_selected);
+    color: var(--color_fg);
+}
+
+.members_heading {
+    margin-top: 16px;
+}

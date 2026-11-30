@@ -141,10 +141,16 @@
 .entry_interactive:focus-visible,
 .entry_interactive:focus-within:not(.script_row),
 /* A clicked script keeps the focus, its row only shows a focus from the keyboard */
-.script_row:has(:focus-visible),
-.entry_selected {
+.script_row:has(:focus-visible) {
     border-color: var(--color_border);
     background: var(--color_bg_hover);
+}
+
+.entry_selected,
+.entry_selected:hover {
+    border-color: transparent;
+    background: var(--color_bg_selected);
+    color: var(--color_fg);
 }
 
 .workbook_button {

@@ -179,7 +179,7 @@ function PipelineDetail(props: { pipeline: IngestionPipeline }): React.ReactElem
                                 ['Target', <span key="target" className={styles.mono}>{pipeline.target}</span>],
                                 ['Mode', pipeline.mode === 'continuous' ? 'Continuous' : 'Scheduled'],
                                 ['Schedule', pipeline.schedule],
-                                ['Compute', pipeline.compute],
+                                ['Runs on', 'Serverless instances, counted as instance seconds of the account'],
                                 ['On error', 'Skip the row, keep it in Errors'],
                             ]} />
                         </Section>
@@ -319,7 +319,7 @@ function NewIngestion(): React.ReactElement {
                             </select>
                         </label>
                         <label className={styles.field}><span>{targetMode === 'new' ? 'Name' : 'Existing table'}</span>
-                            <input defaultValue={targetMode === 'new' ? 'LAKEHOUSE.SALES.ORDERS_V2' : 'LAKEHOUSE.SALES.ORDERS'} />
+                            <input defaultValue={targetMode === 'new' ? 'lakehouse.sales.orders_v2' : 'lakehouse.sales.orders'} />
                         </label>
                         <label className={styles.field}><span>Write</span>
                             <select value={writeMode} onChange={event => setWriteMode(event.target.value as 'append' | 'merge' | 'replace')}>
@@ -341,9 +341,6 @@ function NewIngestion(): React.ReactElement {
                                     <option value="daily">Every day at 02:00 UTC</option>
                                     <option value="manual">Only when run</option>
                                 </select>
-                            </label>
-                            <label className={styles.field}><span>Compute</span>
-                                <select defaultValue="INGEST_WH"><option>INGEST_WH</option><option>ANALYTICS_WH</option></select>
                             </label>
                         </div>
                         <KeyValueList items={[

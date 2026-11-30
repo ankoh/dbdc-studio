@@ -5,6 +5,7 @@ import * as React from 'react';
 import * as styles from './service_page.module.css';
 
 import { Tag, TagVariant } from '@akohn/dashql-react/components/tag';
+import { IndicatorStatus, StatusIndicator } from '@akohn/dashql-react/components/status_indicator';
 import { COMPACT_WIDTH_QUERY, useMediaQuery } from '@akohn/dashql-react/dom/media_query';
 import { classNames } from '@akohn/dashql-react/dom/classnames';
 
@@ -65,6 +66,34 @@ interface ServicePageProps {
     children: React.ReactNode;
     /// The content fills the card without padding and scrolling, the page lays it out itself, e.g. panes
     fill?: boolean;
+    /// The parts of a page as tabs below the header, e.g. the objects and the indexes of the catalog
+    tabs?: Tab[];
+}
+
+/// A tab of a TabBar
+export interface Tab {
+    key: string;
+    label: string;
+    selected: boolean;
+    onSelect: () => void;
+}
+
+/// Tabs with an underline that sits on the line below them: the parts of a page in its header (`pages`, links to the
+/// pages of the parts), or the tabs of a pane, e.g. the details of an object of the catalog
+export function TabBar(props: { tabs: Tab[]; pages?: boolean; 'aria-label': string; className?: string }): React.ReactElement {
+    const tabs = props.tabs.map(tab => (
+        <button key={tab.key} type="button"
+            className={classNames(styles.tab, tab.selected && styles.tab_selected)}
+            {...(props.pages
+                ? { 'data-page-tab': tab.key, 'aria-current': tab.selected ? 'page' as const : undefined }
+                : { 'data-tab': tab.key, role: 'tab', 'aria-selected': tab.selected })}
+            onClick={tab.onSelect}>
+            {tab.label}
+        </button>
+    ));
+    return props.pages
+        ? <nav className={classNames(styles.tabs, props.className)} aria-label={props['aria-label']}>{tabs}</nav>
+        : <div className={classNames(styles.tabs, props.className)} role="tablist" aria-label={props['aria-label']}>{tabs}</div>;
 }
 
 /// A service page: a white card like the workbook page, its header with the title and the mock badge, and the content
@@ -88,6 +117,7 @@ export function ServicePage(props: ServicePageProps): React.ReactElement {
                         <p className={styles.description}>{props.description}</p>
                     </div>
                     {props.actions != null && <div className={styles.header_actions}>{props.actions}</div>}
+                    {props.tabs != null && <TabBar pages aria-label={`Parts of ${props.title}`} tabs={props.tabs} />}
                 </header>
                 <main className={props.fill ? styles.content_fill : styles.content}>
                     {props.children}
@@ -151,10 +181,23 @@ export function StatTiles(props: { tiles: StatTile[] }): React.ReactElement {
 /// The states of a thing, their colors are reserved for them
 export type Status = 'good' | 'warning' | 'critical' | 'neutral' | 'running';
 
-const STATUS_GLYPHS: Record<Status, string> = { good: '✓', warning: '!', critical: '×', neutral: '–', running: '…' };
+/// The states in the status indicators of DashQL, the ones of the runs of a workbook. DashQL has no indicator of a
+/// warning, it takes the glyph of a skipped run in the color of attention.
+const STATUS_INDICATORS: Record<Status, [IndicatorStatus, string | undefined]> = {
+    good: [IndicatorStatus.Succeeded, undefined],
+    critical: [IndicatorStatus.Failed, undefined],
+    running: [IndicatorStatus.Running, undefined],
+    neutral: [IndicatorStatus.None, undefined],
+    warning: [IndicatorStatus.Skip, 'var(--color_attention_fg)'],
+};
 
 export function StatusDot(props: { status: Status }): React.ReactElement {
-    return <span className={styles.status_dot} data-status={props.status} aria-hidden="true">{STATUS_GLYPHS[props.status]}</span>;
+    const [indicator, fill] = STATUS_INDICATORS[props.status];
+    return (
+        <span className={styles.status_dot} data-status={props.status} aria-hidden="true">
+            <StatusIndicator status={indicator} fill={fill} width="14px" height="14px" />
+        </span>
+    );
 }
 
 /// A state with its glyph and its label, never color alone
@@ -177,6 +220,8 @@ export interface Column<Row> {
     /// Where the column shows in a narrow list: the title line, the line below it, or not at all
     narrow?: 'title' | 'trailing' | 'detail' | 'hidden';
     mono?: boolean;
+    /// The column takes the room that the others leave and truncates its text, e.g. the SQL of a query
+    fill?: boolean;
 }
 
 interface ResponsiveTableProps<Row> {
@@ -257,7 +302,7 @@ export function ResponsiveTable<Row>(props: ResponsiveTableProps<Row>): React.Re
                             }}
                         >
                             {columns.map(column => (
-                                <td key={column.key} className={classNames(column.align === 'end' && styles.align_end, column.mono && styles.mono)}>
+                                <td key={column.key} className={classNames(column.align === 'end' && styles.align_end, column.mono && styles.mono, column.fill && styles.cell_fill)}>
                                     {column.render(row)}
                                 </td>
                             ))}

@@ -17,10 +17,12 @@ const STARTUP_CHECKS = ['core-check', 'hyperdb-check'];
 const SERVICE_PAGES = [
     { id: 'catalog', heading: 'Catalog' },
     { id: 'ingestion', heading: 'Ingestion' },
+    { id: 'byol', heading: 'Bring your own lake' },
     { id: 'history', heading: 'Query History' },
-    { id: 'compute', heading: 'Compute' },
-    { id: 'usage', heading: 'Usage' },
-    { id: 'admin', heading: 'Admin' },
+    { id: 'usage', heading: 'My usage' },
+    { id: 'account-usage', heading: 'Account usage' },
+    { id: 'users', heading: 'Users and roles' },
+    { id: 'account', heading: 'Account' },
 ];
 
 /// Wait until the checks of the startup leave pending, fail unless both are ok
@@ -151,12 +153,12 @@ async function testAppChrome(page, navigate) {
     await page.waitForFunction(previous => document.documentElement.dataset.colorScheme !== (previous ?? undefined), scheme);
 }
 
-/// A compact window: the dark chrome at the top holds the pages of the rail, the bar of the workbook below it, the
-/// workbench opens in a drawer and More lists the service pages
+/// A compact window: the dark chrome at the top holds the menu button at its start and the pages of the workspace, the
+/// bar of the workbook below it. The menu opens the drawer with every page and, on a workbook, the workbench.
 async function testAppNarrow(page, navigate) {
     await navigate('/');
     await waitForStartup(page);
-    const drawerButton = page.getByTestId('open-workbench');
+    const drawerButton = page.getByTestId('open-drawer');
     await drawerButton.waitFor();
     const layout = await page.evaluate(() => {
         const chrome = document.querySelector('[data-workbook-chrome]');
@@ -175,16 +177,28 @@ async function testAppNarrow(page, navigate) {
     if (Math.abs(layout.barTop - layout.chromeBottom) > 1) throw new Error(`The bar of the workbook is not below the chrome: ${layout.barTop}px`);
     if (layout.barHeight > 48) throw new Error(`The bar of the workbook takes more than a row: ${layout.barHeight}px`);
     if (layout.railsInChrome !== 1 || layout.railsElsewhere > 0) throw new Error('The pages of the rail are not in the chrome alone');
+    const menu = await drawerButton.boundingBox();
+    if (menu.x > 12 || menu.y > 16) throw new Error(`The menu button is not at the top left: ${menu.x}, ${menu.y}`);
     await expectNoOverflow(page);
+    // The drawer of a workbook: the pages, the workbench below them
     await drawerButton.click();
-    await page.getByRole('heading', { name: 'Workbooks' }).last().waitFor();
+    const drawer = page.getByTestId('app-drawer');
+    await drawer.getByRole('navigation', { name: 'Pages' }).waitFor();
+    await drawer.getByRole('heading', { name: 'Workbooks' }).last().waitFor();
     await page.keyboard.press('Escape');
+    await drawer.waitFor({ state: 'detached' });
 
-    await page.getByTestId('compact-more').click();
-    const sheet = page.getByTestId('compact-more-sheet');
-    await sheet.locator('[data-rail-page="usage"]').click();
-    await page.getByRole('heading', { name: 'Usage', exact: true }).waitFor();
+    // A service page opens from the drawer, its drawer has the pages and the menu button at the same place
+    await drawerButton.click();
+    await drawer.locator('[data-rail-page="usage"]').click();
+    await page.getByRole('heading', { name: 'My usage', exact: true }).waitFor();
     await expectNoOverflow(page);
+    await page.getByTestId('open-drawer').click();
+    if (await drawer.locator('[data-rail-page="usage"]').getAttribute('aria-current') !== 'page') {
+        throw new Error('The drawer does not mark Usage as the current page');
+    }
+    await drawer.getByRole('button', { name: 'Workbooks' }).click();
+    await page.getByTestId('workbook-console').waitFor();
 }
 
 /// The shell of the embedded Hyper opens from the rail, runs a query, and the query shows in the Client overlay
@@ -309,6 +323,101 @@ async function testServiceDeepLink(page, navigate) {
     if (new URL(page.url()).pathname !== '/history') throw new Error(`The app moved to ${page.url()}`);
 }
 
+/// Usage shows the open window against its limit, History the queries of the user by app with their instance seconds
+async function testUsageAndHistory(page, navigate) {
+    await navigate('/usage');
+    await waitForStartup(page);
+    // The counted seconds have a meter of their own against the limit, the edge a bar of its own
+    const meter = page.getByTestId('window-meter').getByRole('meter');
+    await meter.waitFor();
+    const [now, max] = await Promise.all([meter.getAttribute('aria-valuenow'), meter.getAttribute('aria-valuemax')]);
+    if (!(Number(now) > 0 && Number(now) < Number(max))) throw new Error(`The meter of the window is at ${now} of ${max}`);
+    await page.getByTestId('window-edge').waitFor();
+    // The last windows have a meter each, an idle one has none
+    const windows = await page.getByRole('list', { name: 'The last 5 windows' }).getByRole('meter').count();
+    if (windows < 2 || windows > 5) throw new Error(`The list of the last windows has ${windows} meters`);
+    // A top query of the window opens in History, the table may be a list on a narrow section
+    await page.locator('[aria-label="Top queries of this window"] :is(tbody tr, li button)').first().click();
+    await page.getByTestId('history-query-detail').getByText('Instance seconds').waitFor();
+    const headers = await page.getByRole('table', { name: 'Queries' }).getByRole('columnheader').allTextContents();
+    for (const header of ['App', 'Instance s']) {
+        if (!headers.includes(header)) throw new Error(`History has no column ${header}: ${headers}`);
+    }
+    if (headers.includes('Compute') || headers.includes('User')) throw new Error(`History still has the columns of the account: ${headers}`);
+}
+
+/// The catalog groups its objects by store and has a part for the indexes: the list, the detail of an index by its
+/// kind, and back to its table
+async function testCatalogIndexes(page, navigate) {
+    await navigate('/catalog');
+    await waitForStartup(page);
+    for (const store of ['Lakehouse', 'Serverless Postgres', 'Your lakes']) {
+        await page.getByRole('list', { name: store }).waitFor();
+    }
+    // A property graph shows its graph instead of columns, the grants list users too
+    // The tables are lists in a narrow pane
+    await page.locator('[aria-label="Objects"]').getByText('commerce_graph').click();
+    await page.locator('[aria-label="Edge tables"]').waitFor();
+    await page.locator('[data-page-tab="indexes"]').click();
+    await page.getByRole('heading', { name: 'Catalog', exact: true }).waitFor();
+    await page.locator('[aria-label="Indexes"]').getByText('tickets_body_vec').click();
+    await page.getByRole('heading', { name: 'tickets_body_vec', exact: true }).waitFor();
+    await page.getByTestId('index-build').getByRole('progressbar').waitFor();
+    await page.getByRole('list', { name: 'Nodes per layer' }).waitFor();
+    await expectNoOverflow(page);
+    await page.getByRole('button', { name: 'Open table' }).click();
+    await page.getByRole('heading', { name: 'tickets', exact: true }).waitFor();
+    if (new URL(page.url()).searchParams.get('object') !== 'lakehouse.support.tickets') throw new Error(`Open table went to ${page.url()}`);
+}
+
+/// The catalog on a phone: the stores, a schema, an object, one at a time, and back up with the link and the browser
+async function testCatalogNarrow(page, navigate) {
+    await navigate('/catalog');
+    await waitForStartup(page);
+    await page.getByRole('list', { name: 'Serverless Postgres' }).getByRole('button', { name: /^public/ }).click();
+    await page.getByRole('heading', { name: 'public', exact: true }).waitFor();
+    await page.locator('[aria-label="Objects"]').getByText('carts', { exact: true }).click();
+    await page.getByRole('heading', { name: 'carts', exact: true }).waitFor();
+    await page.getByRole('tab', { name: 'Grants' }).click();
+    await page.locator('[aria-label="Grants"]').waitFor();
+    await expectNoOverflow(page);
+    await page.getByRole('button', { name: 'public', exact: true }).click();
+    await page.getByRole('heading', { name: 'public', exact: true }).waitFor();
+    await page.goBack();
+    await page.getByRole('heading', { name: 'carts', exact: true }).waitFor();
+    // The search lists the matches below their schemas
+    await navigate('/catalog');
+    await page.getByLabel('Search the catalog').fill('order');
+    await page.getByRole('list', { name: 'Matches in lakehouse.sales' }).getByRole('button', { name: 'order_items' }).click();
+    await page.getByRole('heading', { name: 'order_items', exact: true }).waitFor();
+}
+
+/// BYOL lists the connections, File Federation first in a new connection, a connection shows its tables
+async function testByol(page, navigate) {
+    await navigate('/byol');
+    await waitForStartup(page);
+    await page.getByRole('button', { name: 'New connection' }).click();
+    const sheet = page.getByTestId('byol-new-connection');
+    await sheet.getByText('Recommended').waitFor();
+    const headings = await sheet.locator('h3').allTextContents();
+    if (!headings[0]?.startsWith('File Federation')) throw new Error(`The new connection starts with ${headings[0]}`);
+    await page.keyboard.press('Escape');
+    await page.locator('[aria-label="Connections"]').getByText('acme_lake_uc').click();
+    await page.getByRole('heading', { name: 'acme_lake_uc', exact: true }).waitFor();
+    await page.locator('[aria-label="Tables of the lake"]').getByText('gold.customer_360', { exact: true }).waitFor();
+}
+
+/// Account usage shows a meter per user with an open window, My usage links to it
+async function testAccountUsage(page, navigate) {
+    await navigate('/usage');
+    await waitForStartup(page);
+    await page.getByRole('button', { name: 'Account usage' }).click();
+    await page.getByRole('heading', { name: 'Account usage', exact: true }).waitFor();
+    const meters = await page.getByRole('list', { name: 'Open windows of the users' }).getByRole('meter').count();
+    if (meters < 3) throw new Error(`Account usage shows ${meters} open windows`);
+    await page.locator('[aria-label="By user"]').getByText('Ada Brooks (you)').waitFor();
+}
+
 /// The service pages on a phone
 async function testServicePagesNarrow(page, navigate) {
     for (const { id, heading } of SERVICE_PAGES) {
@@ -333,7 +442,12 @@ const PAGE_TESTS = [
     { name: 'oauth', options: DESKTOP, test: testOAuth },
     { name: 'service_pages', options: DESKTOP, test: testServicePages },
     { name: 'service_deep_link', options: DESKTOP, test: testServiceDeepLink },
+    { name: 'usage_and_history', options: DESKTOP, test: testUsageAndHistory },
+    { name: 'catalog_indexes', options: DESKTOP, test: testCatalogIndexes },
+    { name: 'byol', options: DESKTOP, test: testByol },
+    { name: 'account_usage', options: DESKTOP, test: testAccountUsage },
     { name: 'service_pages_narrow', options: NARROW, test: testServicePagesNarrow },
+    { name: 'catalog_narrow', options: NARROW, test: testCatalogNarrow },
 ];
 
 /// The release manifest of the version check, the tests don't reach the network

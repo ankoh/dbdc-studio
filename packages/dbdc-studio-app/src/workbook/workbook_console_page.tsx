@@ -18,7 +18,6 @@ import { useWorkbookExecution, useWorkbookShown } from '@akohn/dashql-react/hook
 import { classNames } from '@akohn/dashql-react/dom/classnames';
 import { COMPACT_WIDTH_QUERY, useMediaQuery } from '@akohn/dashql-react/dom/media_query';
 
-import { WorkbookNavigationDrawer } from './navigation/workbook_navigation_drawer.js';
 import { WorkbookWorkbenchSidebar } from './navigation/workbook_workbench_sidebar.js';
 import { useWorkbenchHidden } from './navigation/workbench_hidden.js';
 import { WorkbookConsole, type ConsoleRevealRequest } from './console/workbook_console.js';
@@ -58,8 +57,6 @@ interface Props {
 export const WorkbookConsolePage = React.memo(function WorkbookConsolePage(props: Props): React.ReactElement {
     const { workbookScripts, modifyWorkbookScripts, scriptConnections } = props;
     const workbookId = workbookScripts.workbookId;
-    const [navigationDrawerOpen, setNavigationDrawerOpen] = React.useState(false);
-    const closeNavigationDrawer = React.useCallback(() => setNavigationDrawerOpen(false), []);
     const [sidebarWidth, setSidebarWidth] = React.useState(SIDEBAR_DEFAULT_WIDTH);
     // The overview of a connection that takes the place of the console
     const [overviewConnectionId, setOverviewConnectionId] = React.useState<string | null>(null);
@@ -67,7 +64,6 @@ export const WorkbookConsolePage = React.memo(function WorkbookConsolePage(props
     React.useEffect(() => setOverviewConnectionId(null), [workbookId]);
     // The toggle of the bar hides the workbench. It stays mounted while hidden and keeps its folders and sections.
     const [sidebarHidden, setSidebarHidden] = useWorkbenchHidden(workbookId);
-    const navigationDrawerTriggerRef = React.useRef<HTMLButtonElement>(null);
     const compact = useMediaQuery(COMPACT_WIDTH_QUERY);
 
     // A run takes every connection that a script runs on. A connection that is connecting holds the run.
@@ -111,10 +107,10 @@ export const WorkbookConsolePage = React.memo(function WorkbookConsolePage(props
     const overviewActive = overviewConnectionId != null;
     const connectionsShown = barConnections.length > 0;
     const executionShown = !ephemeral || workbookScripts.scriptOrder.length > 0;
-    const workbench = (closeAfterSelection: boolean) => (
+    const workbench = (closeAfterSelection?: () => void) => (
         <WorkbookWorkbenchSidebar
             workbookScripts={workbookScripts}
-            closeAfterSelection={closeAfterSelection ? closeNavigationDrawer : undefined}
+            closeAfterSelection={closeAfterSelection}
             openOverviewId={overviewConnectionId}
             onOpenOverview={setOverviewConnectionId}
             onOpenScript={openScript}
@@ -128,7 +124,7 @@ export const WorkbookConsolePage = React.memo(function WorkbookConsolePage(props
                 style={{ '--workbook_navigation_sidebar_width': `${sidebarWidth}px` } as React.CSSProperties}
             >
                 <aside className={styles.navigation_sidebar}>
-                    {workbench(false)}
+                    {workbench()}
                 </aside>
                 <PanelResizeHandle
                     className={styles.navigation_sidebar_separator}
@@ -157,9 +153,7 @@ export const WorkbookConsolePage = React.memo(function WorkbookConsolePage(props
                     <CompactChrome
                         className={styles.compact_chrome}
                         workbookId={workbookId}
-                        onOpenDrawer={() => setNavigationDrawerOpen(true)}
-                        drawerLabel="Open workbook workbench"
-                        drawerTriggerRef={navigationDrawerTriggerRef}
+                        drawer={workbench}
                     />
                 )}
                 <header className={styles.view_bar} data-workbook-bar>
@@ -204,11 +198,6 @@ export const WorkbookConsolePage = React.memo(function WorkbookConsolePage(props
                         </div>
                     </>}
                 </header>
-                {navigationDrawerOpen && (
-                    <WorkbookNavigationDrawer open onClose={closeNavigationDrawer} returnFocusRef={navigationDrawerTriggerRef}>
-                        {workbench(true)}
-                    </WorkbookNavigationDrawer>
-                )}
             </div>
         </WorkbookReadOnlyContext.Provider>
     );

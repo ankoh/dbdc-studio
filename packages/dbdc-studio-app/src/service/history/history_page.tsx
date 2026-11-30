@@ -1,5 +1,6 @@
-// History: the queries that ran on the account, filtered by time, user, compute, status and statement, and searched by
-// their SQL. A query opens in a sheet with its SQL, its timing and its error. A mock with fake data.
+// History: the queries of the signed-in user through all of the apps that query for them, filtered by time, app,
+// where they ran (counted or at the edge), status and statement, and searched by their SQL. Every query has its
+// instance seconds. A query opens in a sheet with its SQL, its timing, its window and its error. A mock with fake data.
 import * as React from 'react';
 import * as styles from '../service_layouts.module.css';
 
@@ -11,18 +12,21 @@ import { SearchIcon } from '@akohn/dashql-react/components/symbol_icon';
 import { COMPACT_WIDTH_QUERY, useMediaQuery } from '@akohn/dashql-react/dom/media_query';
 
 import { KeyValueList, ResponsiveTable, Section, Select, ServicePage, StatusDot, StatusLabel, Toolbar, type Column, type Status } from '../service_page.js';
-import { PhaseBar } from '../charts.js';
+import { InlineBar, PhaseBar } from '../charts.js';
 import { useOpenInWorkbook } from '../open_in_workbook.js';
 import {
-    COMPUTE_POOLS,
+    APPS,
+    CURRENT_USER,
     HISTORY,
     MOCK_NOW,
-    USERS,
+    WINDOW_HOURS,
+    appOf,
     formatBytes,
     formatCount,
-    formatCredits,
+    formatDate,
     formatDateTime,
     formatDuration,
+    formatInstanceSeconds,
     formatTime,
     type HistoryQuery,
     type QueryStatus,
@@ -33,16 +37,18 @@ type TimeRange = '1h' | '24h' | '7d';
 const TIME_RANGES: [TimeRange, string][] = [['1h', 'Last hour'], ['24h', 'Last 24 hours'], ['7d', 'Last 7 days']];
 const RANGE_MS: Record<TimeRange, number> = { '1h': 3_600_000, '24h': 86_400_000, '7d': 7 * 86_400_000 };
 
+type Where = 'all' | 'counted' | 'edge';
+
 interface Filters {
     range: TimeRange;
-    user: string;
-    compute: string;
+    app: string;
+    where: Where;
     status: QueryStatus | 'all';
     type: StatementType | 'all';
     text: string;
 }
 
-const NO_FILTERS: Filters = { range: '24h', user: 'all', compute: 'all', status: 'all', type: 'all', text: '' };
+const NO_FILTERS: Filters = { range: '24h', app: 'all', where: 'all', status: 'all', type: 'all', text: '' };
 
 const STATUS: Record<QueryStatus, [Status, string]> = {
     succeeded: ['good', 'Succeeded'],
@@ -50,6 +56,14 @@ const STATUS: Record<QueryStatus, [Status, string]> = {
     running: ['running', 'Running'],
     queued: ['neutral', 'Queued'],
 };
+
+/// The state of a query, its indicator alone where the row is narrow
+function QueryStatusLabel(props: { status: QueryStatus; iconOnly?: boolean }): React.ReactElement {
+    const [status, label] = STATUS[props.status];
+    return props.iconOnly
+        ? <span title={label} aria-label={label}><StatusDot status={status} /></span>
+        : <StatusLabel status={status} label={label} />;
+}
 
 const PHASE_COLORS = { queued: 'var(--color_neutral_emphasis)', compiling: 'var(--series_2)', executing: 'var(--series_1)' };
 
@@ -59,8 +73,8 @@ function applyFilters(queries: HistoryQuery[], filters: Filters): HistoryQuery[]
     const since = MOCK_NOW - RANGE_MS[filters.range];
     const text = filters.text.trim().toLowerCase();
     return queries.filter(query => query.startedAt >= since
-        && (filters.user === 'all' || query.user === filters.user)
-        && (filters.compute === 'all' || query.compute === filters.compute)
+        && (filters.app === 'all' || query.app === filters.app)
+        && (filters.where === 'all' || query.edge === (filters.where === 'edge'))
         && (filters.status === 'all' || query.status === filters.status)
         && (filters.type === 'all' || query.statementType === filters.type)
         && (text === '' || query.sql.toLowerCase().includes(text) || query.id.includes(text)));
@@ -68,7 +82,7 @@ function applyFilters(queries: HistoryQuery[], filters: Filters): HistoryQuery[]
 
 /// The filters other than the time range and the search that differ from none
 function activeFilterCount(filters: Filters): number {
-    return [filters.user !== 'all', filters.compute !== 'all', filters.status !== 'all', filters.type !== 'all'].filter(Boolean).length;
+    return [filters.app !== 'all', filters.where !== 'all', filters.status !== 'all', filters.type !== 'all'].filter(Boolean).length;
 }
 
 function FilterControls(props: { filters: Filters; onChange: (filters: Filters) => void }): React.ReactElement {
@@ -76,23 +90,43 @@ function FilterControls(props: { filters: Filters; onChange: (filters: Filters) 
     return (
         <>
             <Select label="Time" value={filters.range} options={TIME_RANGES} onChange={range => onChange({ ...filters, range })} />
-            <Select label="User" value={filters.user} options={[['all', 'All users'], ...USERS.map(user => [user.name, user.name] as [string, string])]} onChange={user => onChange({ ...filters, user })} />
-            <Select label="Compute" value={filters.compute} options={[['all', 'All compute'], ...COMPUTE_POOLS.map(pool => [pool.name, pool.name] as [string, string])]} onChange={compute => onChange({ ...filters, compute })} />
+            <Select label="App" value={filters.app} options={[['all', 'All apps'], ...APPS.map(app => [app.id, app.name] as [string, string])]} onChange={app => onChange({ ...filters, app })} />
+            <Select<Where> label="Instance seconds" value={filters.where} options={[['all', 'All'], ['counted', 'Counted'], ['edge', 'Edge, free']]} onChange={where => onChange({ ...filters, where })} />
             <Select<QueryStatus | 'all'> label="Status" value={filters.status} options={[['all', 'All'], ['succeeded', 'Succeeded'], ['failed', 'Failed'], ['running', 'Running'], ['queued', 'Queued']]} onChange={status => onChange({ ...filters, status })} />
             <Select<StatementType | 'all'> label="Statement" value={filters.type} options={[['all', 'All'], 'SELECT', 'INSERT', 'MERGE', 'CREATE', 'COPY', 'DELETE']} onChange={type => onChange({ ...filters, type })} />
         </>
     );
 }
 
+/// The window of a query, the hours of its start and its end
+function windowText(query: HistoryQuery): string {
+    const range = `${formatDate(query.windowStart).slice(5)} ${formatTime(query.windowStart).slice(0, 5)} to ${formatTime(query.windowStart + WINDOW_HOURS * 3_600_000).slice(0, 5)}`;
+    return query.edge ? `Free at the edge, not counted in ${range}` : `Counted in ${range}`;
+}
+
+/// The instance seconds of a query, marked when the edge answered it for free
+function InstanceSeconds(props: { query: HistoryQuery }): React.ReactElement {
+    return (
+        <span className={styles.instance_seconds}>
+            {formatInstanceSeconds(props.query.instanceSeconds)}
+            {props.query.edge && <span className={styles.edge_tag} title="The edge answered the query, its instance seconds are free">Edge</span>}
+        </span>
+    );
+}
+
+/// The start of a query: the time today, else the day and the time
+function formatStart(time: number): string {
+    return MOCK_NOW - time < MOCK_NOW % 86_400_000 ? formatTime(time).slice(0, 5) : `${formatDate(time).slice(5)} ${formatTime(time).slice(0, 5)}`;
+}
+
 function QueryDetail(props: { query: HistoryQuery; onClose: () => void }): React.ReactElement {
     const { query } = props;
     const openInWorkbook = useOpenInWorkbook();
-    const [status, label] = STATUS[query.status];
     return (
         <Sheet title={`Query ${query.id.slice(0, 13)}…`} onClose={props.onClose} data-testid="history-query-detail">
             <div className={styles.sheet_body}>
                 <div className={styles.button_row}>
-                    <StatusLabel status={status} label={label} />
+                    <QueryStatusLabel status={query.status} />
                     <span className={styles.spacer} />
                     <Button size={ButtonSize.Small} onClick={() => void navigator.clipboard?.writeText(query.sql)}>Copy SQL</Button>
                     <Button size={ButtonSize.Small} variant={ButtonVariant.Primary} disabled={openInWorkbook == null}
@@ -116,13 +150,15 @@ function QueryDetail(props: { query: HistoryQuery; onClose: () => void }): React
                     ['Queued', formatDuration(query.queuedMs)],
                     ['Compiling', formatDuration(query.compileMs)],
                     ['Executing', formatDuration(query.executeMs)],
-                    ['User', query.user],
-                    ['Compute', query.compute],
+                    ['App', appOf(query.app).name],
+                    ['Client', appOf(query.app).client],
                     ['Statement', query.statementType],
                     ['Rows', formatCount(query.rows)],
                     ['Scanned', formatBytes(query.bytesScanned)],
                     ['Spilled', query.bytesSpilled > 0 ? formatBytes(query.bytesSpilled) : 'Nothing'],
-                    ['Credits', formatCredits(query.credits)],
+                    ['Instances', query.edge ? 'Edge' : String(query.instances)],
+                    ['Instance seconds', <InstanceSeconds key="is" query={query} />],
+                    ['Window', windowText(query)],
                     ['Query id', <span key="id" className={styles.mono}>{query.id}</span>],
                 ]} />
                 <div className={styles.muted}>
@@ -145,19 +181,19 @@ export default function HistoryPage(): React.ReactElement {
     // A query that Usage links to shows also outside of the time range
     const queries = applyFilters(HISTORY, filters);
     const maxDuration = Math.max(...queries.map(durationOf), 1);
+    // The bars of the instance seconds are relative to the largest query of the list, linear: they compare costs
+    const maxSeconds = Math.max(...queries.map(query => query.instanceSeconds), 1);
     const filterCount = activeFilterCount(filters);
 
     const columns: Column<HistoryQuery>[] = [
         {
             key: 'status', header: 'Status', width: '110px', narrow: 'title',
-            render: query => compact
-                ? <span title={STATUS[query.status][1]} aria-label={STATUS[query.status][1]}><StatusDot status={STATUS[query.status][0]} /></span>
-                : <StatusLabel status={STATUS[query.status][0]} label={STATUS[query.status][1]} />,
+            render: query => <QueryStatusLabel status={query.status} iconOnly={compact} />,
         },
-        { key: 'sql', header: 'SQL', render: query => query.sql.replace(/\s+/g, ' '), mono: true, narrow: 'title' },
-        { key: 'started', header: 'Started', width: '80px', render: query => formatTime(query.startedAt), narrow: 'trailing' },
+        { key: 'sql', header: 'SQL', render: query => query.sql.replace(/\s+/g, ' '), mono: true, fill: true, narrow: 'title' },
+        { key: 'started', header: 'Started', width: '96px', render: query => formatStart(query.startedAt), narrow: 'trailing' },
         {
-            key: 'duration', header: 'Duration', width: '160px', narrow: 'detail', render: query => (
+            key: 'duration', header: 'Duration', width: '150px', narrow: 'detail', render: query => (
                 <span className={styles.duration_cell}>
                     <span className={styles.duration_bar}>
                         <PhaseBar max={maxDuration} phases={[
@@ -170,8 +206,21 @@ export default function HistoryPage(): React.ReactElement {
                 </span>
             ),
         },
-        { key: 'user', header: 'User', width: '110px', render: query => query.user },
-        { key: 'compute', header: 'Compute', width: '130px', render: query => query.compute },
+        {
+            key: 'app', header: 'App', width: '130px', render: query => (
+                <span className={styles.app_cell} title={appOf(query.app).client}>{appOf(query.app).name}</span>
+            ),
+        },
+        {
+            key: 'instance_seconds', header: 'Instance s', width: '140px', align: 'end', render: query => (
+                <span className={styles.instance_cell}>
+                    <span className={styles.instance_bar}>
+                        <InlineBar value={query.instanceSeconds} max={maxSeconds} color={query.edge ? 'var(--series_edge)' : 'var(--series_counted)'} />
+                    </span>
+                    <InstanceSeconds query={query} />
+                </span>
+            ),
+        },
         { key: 'rows', header: 'Rows', width: '70px', align: 'end', render: query => formatCount(query.rows), narrow: 'hidden' },
         { key: 'scanned', header: 'Scanned', width: '80px', align: 'end', render: query => formatBytes(query.bytesScanned), narrow: 'hidden' },
     ];
@@ -180,7 +229,7 @@ export default function HistoryPage(): React.ReactElement {
         <ServicePage
             id="history"
             title="Query History"
-            description="Every statement of the account with its timing, its result and its cost"
+            description={`The queries of ${CURRENT_USER.name} through every app, with their timing and their instance seconds`}
             actions={filters === NO_FILTERS ? undefined : <Button size={ButtonSize.Small} onClick={() => setFilters(NO_FILTERS)}>Reset filters</Button>}
         >
             <Toolbar>

@@ -192,3 +192,50 @@
     width: 70px;
     flex-shrink: 0;
 }
+
+/* The instance seconds of a query in a list: a bar relative to the largest query, then the figure */
+.instance_cell {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+}
+
+.instance_bar {
+    flex: 1;
+    min-width: 24px;
+}
+
+/* Instance seconds, tabular, with the mark of the edge after them */
+.instance_seconds {
+    display: inline-flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 6px;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+/* A query that the edge answered: its seconds are free. The dot has the color of the edge in the charts of Usage, the
+   text stays in the color of the text. */
+.edge_tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    color: var(--color_fg_muted);
+    font-size: var(--font_size_caption);
+}
+
+.edge_tag::before {
+    content: '';
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--series_edge);
+}
+
+.app_cell {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}

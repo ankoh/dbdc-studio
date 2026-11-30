@@ -145,3 +145,89 @@
 .phase_track > span {
     min-width: 2px;
 }
+
+/* A list of bars of one measure: the label, the bar relative to the largest value, the value */
+.bar_list {
+    display: grid;
+    grid-template-columns: max-content minmax(60px, 1fr) max-content;
+    gap: 8px 12px;
+    align-items: center;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: var(--font_size_small);
+}
+
+.bar_list_row {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+    align-items: center;
+}
+
+.bar_list_label {
+    min-width: 0;
+}
+
+.bar_list_label_mono {
+    min-width: 0;
+    font-family: var(--font_family_mono);
+    font-size: var(--font_size_caption);
+}
+
+.bar_list_track {
+    display: block;
+    height: 8px;
+}
+
+.bar_list_track > span {
+    display: block;
+    height: 100%;
+    border-radius: 0 4px 4px 0;
+    background: var(--series_1);
+}
+
+.bar_list_value {
+    color: var(--color_fg_muted);
+    font-variant-numeric: tabular-nums;
+    text-align: end;
+}
+
+.sparkline {
+    display: block;
+    flex-shrink: 0;
+}
+
+.sparkline_bar {
+    fill: var(--series_1);
+}
+
+.sparkline_empty {
+    fill: var(--color_border);
+}
+
+.inline_bar {
+    display: block;
+    width: 100%;
+    height: 4px;
+}
+
+.inline_bar > span {
+    display: block;
+    height: 100%;
+    border-radius: 0 2px 2px 0;
+}
+
+.progress {
+    height: 8px;
+    border-radius: 4px;
+    background: color-mix(in srgb, var(--series_1) 16%, transparent);
+    overflow: hidden;
+}
+
+.progress > span {
+    display: block;
+    height: 100%;
+    border-radius: 4px;
+    background: var(--series_1);
+}

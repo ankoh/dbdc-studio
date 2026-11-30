@@ -1,171 +1,190 @@
-// Usage: what the account costs. The credits that the compute pools used per day against the budget, the storage over
-// time, and who and what used the most. A mock with fake data.
+// Usage: the instance seconds of the signed-in user. Database.com is serverless, a user may use a limit of instance
+// seconds per window of five hours; the seconds of the queries that the edge answers are free. The page shows the open
+// window against its limit, the windows of the last 7 days and the days of the last 30, and what used the open window:
+// the apps and the queries. A mock with fake data.
 import * as React from 'react';
 import * as styles from '../service_layouts.module.css';
 
 import { useNavigate } from 'react-router-dom';
-import { SegmentedControl, SegmentedControlSize } from '@akohn/dashql-react/components/segmented_control';
+import { Button, ButtonSize } from '@akohn/dashql-react/components/button';
 
-import { ResponsiveTable, Section, StatTiles, StatusLabel, Toolbar, ServicePage, type Column } from '../service_page.js';
-import { LineChart, StackedBarChart, type Series } from '../charts.js';
+import { ResponsiveTable, Section, StatTiles, ServicePage, type Column } from '../service_page.js';
+import { LineChart, type Series } from '../charts.js';
+import { WindowMeter, WindowMeterList, type MeterListRow } from './window_meter.js';
 import {
-    BUDGET_ALERTS,
-    COMPUTE_POOLS,
-    CREDITS_BY_USER,
+    APPS,
+    CURRENT_USER,
+    CURRENT_WINDOW,
     HISTORY,
     MOCK_NOW,
-    MONTHLY_BUDGET_CREDITS,
     USAGE_DAYS,
-    formatBytes,
-    formatCredits,
+    USAGE_WINDOWS,
+    WINDOW_HOURS,
+    WINDOW_LIMIT,
+    appOf,
     formatDate,
-    type BudgetAlert,
+    formatDuration,
+    formatInstanceSeconds,
+    formatInstanceSecondsShort,
+    formatTime,
+    type ClientApp,
     type HistoryQuery,
+    type UsageWindow,
 } from '../mock_data.js';
 
-type Range = '7d' | '30d' | 'mtd' | 'last_month';
-const RANGES: [Range, string][] = [['7d', '7 days'], ['30d', '30 days'], ['mtd', 'Month to date'], ['last_month', 'Last month']];
+const DAY = 86_400_000;
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
-const SERIES_COLORS = ['var(--series_1)', 'var(--series_2)', 'var(--series_3)', 'var(--series_4)', 'var(--series_5)'];
+const hourMinute = (time: number) => formatTime(time).slice(0, 5);
+const windowLabel = (start: number) => `${WEEKDAYS[new Date(start).getUTCDay()]} ${hourMinute(start)}`;
 
-/// The days of a range, relative to the fixed now of the mock data
-function daysOf(range: Range) {
-    const now = new Date(MOCK_NOW);
-    const monthStart = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1);
-    const lastMonthStart = Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1);
-    switch (range) {
-        case '7d': return USAGE_DAYS.slice(-7);
-        case '30d': return USAGE_DAYS.slice(-30);
-        case 'mtd': return USAGE_DAYS.filter(day => day.day >= monthStart);
-        case 'last_month': return USAGE_DAYS.filter(day => day.day >= lastMonthStart && day.day < monthStart);
+/// The rows of the windows, newest first: a window with queries is a row, a run of idle windows one row with its range
+function windowRows(windows: UsageWindow[]): MeterListRow[] {
+    const rows: MeterListRow[] = [];
+    for (const w of [...windows].reverse()) {
+        const idle = w.counted + w.edge === 0;
+        const last = rows[rows.length - 1];
+        if (idle && last?.idle) {
+            // The run reaches back to the start of this window
+            last.label = `${windowLabel(w.start)}–${last.label.split('–')[1]}`;
+            last.key = String(w.start);
+            continue;
+        }
+        rows.push({
+            key: String(w.start),
+            label: `${windowLabel(w.start)}–${hourMinute(w.end)}`,
+            note: w.end > MOCK_NOW ? 'Open' : undefined,
+            counted: w.counted,
+            edge: w.edge,
+            idle,
+        });
     }
+    return rows;
 }
 
-const dayLabel = (time: number) => formatDate(time).slice(5);
+interface AppUsage {
+    app: ClientApp;
+    counted: number;
+    edge: number;
+    queries: number;
+}
+
+/// The window of the current time, the queries of the user in it by app
+function usageByApp(queries: HistoryQuery[]): AppUsage[] {
+    return APPS.map(app => {
+        const ofApp = queries.filter(query => query.app === app.id);
+        return {
+            app,
+            counted: ofApp.filter(query => !query.edge).reduce((sum, query) => sum + query.instanceSeconds, 0),
+            edge: ofApp.filter(query => query.edge).reduce((sum, query) => sum + query.instanceSeconds, 0),
+            queries: ofApp.length,
+        };
+    }).filter(row => row.queries > 0).sort((a, b) => b.counted - a.counted);
+}
 
 export default function UsagePage(): React.ReactElement {
     const navigate = useNavigate();
-    const [range, setRange] = React.useState<Range>('30d');
-    const days = daysOf(range);
-    const credits = days.reduce((sum, day) => sum + day.credits.reduce((a, b) => a + b, 0), 0);
-    const monthDays = daysOf('mtd');
-    const monthCredits = monthDays.reduce((sum, day) => sum + day.credits.reduce((a, b) => a + b, 0), 0);
-    const daysInMonth = 30;
-    const projected = monthDays.length === 0 ? 0 : (monthCredits / monthDays.length) * daysInMonth;
-    const latest = days[days.length - 1] ?? USAGE_DAYS[USAGE_DAYS.length - 1];
-    const storage = latest.storage.active + latest.storage.timeTravel + latest.storage.failsafe;
-    const transfer = days.reduce((sum, day) => sum + day.transferGb, 0);
-    const budgetShare = monthCredits / MONTHLY_BUDGET_CREDITS;
+    const openWindow = CURRENT_WINDOW;
+    const windowQueries = openWindow == null ? [] : HISTORY.filter(query => query.windowStart === openWindow.start);
+    const byApp = usageByApp(windowQueries);
+    const topQueries = windowQueries.filter(query => !query.edge).sort((a, b) => b.instanceSeconds - a.instanceSeconds).slice(0, 8);
 
-    const labels = days.map(day => dayLabel(day.day));
-    const creditSeries: Series[] = COMPUTE_POOLS.map((pool, p) => ({
-        name: pool.name,
-        color: SERIES_COLORS[p],
-        values: days.map(day => day.credits[p]),
-    }));
-    const storageSeries: Series[] = [
-        { name: 'Active', color: 'var(--series_1)', values: days.map(day => day.storage.active) },
-        { name: 'Time travel', color: 'var(--series_2)', values: days.map(day => day.storage.timeTravel) },
-        { name: 'Fail-safe', color: 'var(--series_3)', values: days.map(day => day.storage.failsafe) },
+    const weekWindows = USAGE_WINDOWS.filter(w => w.start >= MOCK_NOW - 7 * DAY);
+    const weekCounted = weekWindows.reduce((sum, w) => sum + w.counted, 0);
+    const weekEdge = weekWindows.reduce((sum, w) => sum + w.edge, 0);
+    const atLimit = weekWindows.filter(w => w.counted >= WINDOW_LIMIT).length;
+
+    const daySeries: Series[] = [
+        { name: 'Counted', color: 'var(--series_counted)', values: USAGE_DAYS.map(day => day.counted) },
+        { name: 'Edge, free', color: 'var(--series_edge)', values: USAGE_DAYS.map(day => day.edge) },
     ];
 
-    const topQueries = [...HISTORY].sort((a, b) => b.credits - a.credits).slice(0, 10);
-    const queryColumns: Column<HistoryQuery>[] = [
-        { key: 'sql', header: 'Query', render: query => query.sql.split('\n')[0], narrow: 'title', mono: true },
-        { key: 'user', header: 'User', render: query => query.user, width: '120px' },
-        { key: 'compute', header: 'Compute', render: query => query.compute, width: '130px' },
-        { key: 'credits', header: 'Credits', render: query => formatCredits(query.credits), align: 'end', width: '80px', narrow: 'trailing' },
-    ];
-    const userColumns: Column<(typeof CREDITS_BY_USER)[number]>[] = [
-        { key: 'user', header: 'User', render: row => row.user, narrow: 'title' },
-        { key: 'role', header: 'Default role', render: row => row.role },
+    const appColumns: Column<AppUsage>[] = [
+        { key: 'app', header: 'App', render: row => row.app.name, narrow: 'title' },
+        { key: 'queries', header: 'Queries', render: row => row.queries.toLocaleString('en-US'), align: 'end', width: '80px' },
         {
-            key: 'share', header: 'Share', width: '120px', render: row => (
+            key: 'share', header: 'Share of the limit', width: '140px', render: row => (
                 <span className={styles.share_bar} aria-hidden="true">
-                    <span style={{ width: `${(row.credits / CREDITS_BY_USER[0].credits) * 100}%` }} />
+                    <span style={{ width: `${Math.min(1, row.counted / WINDOW_LIMIT) * 100}%` }} />
                 </span>
             ), narrow: 'hidden',
         },
-        { key: 'credits', header: 'Credits', render: row => formatCredits(row.credits), align: 'end', width: '80px', narrow: 'trailing' },
+        { key: 'counted', header: 'Counted', render: row => formatInstanceSeconds(row.counted), align: 'end', width: '100px', narrow: 'trailing' },
+        { key: 'edge', header: 'Edge, free', render: row => formatInstanceSeconds(row.edge), align: 'end', width: '100px' },
     ];
-    const alertColumns: Column<BudgetAlert>[] = [
-        { key: 'name', header: 'Alert', render: alert => alert.name, narrow: 'title' },
-        { key: 'scope', header: 'Scope', render: alert => alert.scope },
-        { key: 'threshold', header: 'Threshold', render: alert => alert.threshold },
-        { key: 'recipients', header: 'Recipients', render: alert => alert.recipients },
-        {
-            key: 'state', header: 'State', width: '110px', narrow: 'trailing', render: alert => (
-                <StatusLabel
-                    status={alert.state === 'triggered' ? 'warning' : alert.state === 'ok' ? 'good' : 'neutral'}
-                    label={alert.state === 'triggered' ? 'Triggered' : alert.state === 'ok' ? 'OK' : 'Muted'}
-                />
-            ),
-        },
+    const queryColumns: Column<HistoryQuery>[] = [
+        { key: 'sql', header: 'Query', render: query => query.sql.split('\n')[0], narrow: 'title', mono: true },
+        { key: 'app', header: 'App', render: query => appOf(query.app).name, width: '150px' },
+        { key: 'seconds', header: 'Instance s', render: query => formatInstanceSeconds(query.instanceSeconds), align: 'end', width: '100px', narrow: 'trailing' },
     ];
 
     return (
         <ServicePage
             id="usage"
-            title="Usage"
-            description="The credits of the compute pools, the storage and the data transfer of the account acme-analytics"
+            title="My usage"
+            description={`Your own instance seconds, ${CURRENT_USER.name}, through all your apps. Not the usage of the account: every user has a limit of their own of ${WINDOW_LIMIT.toLocaleString('en-US')} per window of ${WINDOW_HOURS} hours, the seconds at the edge are free.`}
+            actions={<Button size={ButtonSize.Small} onClick={() => navigate('/account-usage')}>Account usage</Button>}
         >
-            <Toolbar>
-                <SegmentedControl aria-label="Range" size={SegmentedControlSize.Small} onChange={index => setRange(RANGES[index][0])}>
-                    {RANGES.map(([value, label]) => (
-                        <SegmentedControl.Button key={value} selected={range === value}>{label}</SegmentedControl.Button>
-                    ))}
-                </SegmentedControl>
-            </Toolbar>
+            <Section
+                title="Your current window"
+                actions={openWindow == null ? undefined : (
+                    <span className={styles.muted}>
+                        {hourMinute(openWindow.start)} to {hourMinute(openWindow.end)}, resets in {formatDuration(openWindow.end - MOCK_NOW)}
+                    </span>
+                )}
+                data-testid="usage-current-window"
+            >
+                {openWindow == null
+                    ? <div className={styles.muted}>No window is open. The next query opens one of {WINDOW_HOURS} hours.</div>
+                    : <WindowMeter counted={openWindow.counted} edge={openWindow.edge} limit={WINDOW_LIMIT} />}
+            </Section>
             <StatTiles tiles={[
-                { label: 'Credits', value: formatCredits(credits), detail: `${days.length} days` },
                 {
-                    label: 'Budget this month', value: `${Math.round(budgetShare * 100)}%`,
-                    detail: `${formatCredits(monthCredits)} of ${MONTHLY_BUDGET_CREDITS.toLocaleString('en-US')}`,
-                    status: budgetShare > 0.8 ? 'warning' : 'good',
+                    label: 'Left in this window',
+                    value: openWindow == null ? formatInstanceSeconds(WINDOW_LIMIT) : formatInstanceSeconds(Math.max(0, WINDOW_LIMIT - openWindow.counted)),
+                    detail: openWindow == null ? 'No window is open' : `Resets at ${hourMinute(openWindow.end)}`,
                 },
                 {
-                    label: 'Projected month end', value: formatCredits(projected),
-                    detail: projected > MONTHLY_BUDGET_CREDITS ? 'Over budget' : 'Within budget',
-                    status: projected > MONTHLY_BUDGET_CREDITS ? 'critical' : 'good',
+                    label: 'Counted, 7 days',
+                    value: formatInstanceSeconds(weekCounted),
+                    detail: `${weekWindows.filter(w => w.counted + w.edge > 0).length} windows with queries, ${atLimit} at the limit`,
                 },
-                { label: 'Storage', value: `${storage.toFixed(1)} TB`, detail: `${latest.storage.active.toFixed(1)} TB active` },
-                { label: 'Data transfer', value: formatBytes(transfer * 1024 ** 3), detail: 'Out of the region' },
+                {
+                    label: 'Edge, 7 days',
+                    value: formatInstanceSeconds(weekEdge),
+                    detail: `${Math.round((weekEdge / (weekCounted + weekEdge)) * 100)}% of all, free`,
+                },
             ]} />
-            <Section title="Credits per day by compute pool">
-                <StackedBarChart
-                    labels={labels}
-                    series={creditSeries}
-                    formatValue={formatCredits}
-                    threshold={{ label: 'Daily budget', value: MONTHLY_BUDGET_CREDITS / daysInMonth }}
-                    aria-label="Credits per day by compute pool"
+            <Section title="Your last 5 windows">
+                <WindowMeterList
+                    aria-label="The last 5 windows"
+                    limit={WINDOW_LIMIT}
+                    rows={windowRows(USAGE_WINDOWS.slice(-5))}
                 />
             </Section>
-            <Section title="Storage">
+            <Section title="Days of the last 30 days">
                 <LineChart
-                    labels={labels}
-                    series={storageSeries}
-                    stacked
-                    formatValue={value => `${value.toFixed(value >= 10 ? 0 : 1)} TB`}
-                    aria-label="Storage over time"
+                    labels={USAGE_DAYS.map(day => formatDate(day.day).slice(5))}
+                    series={daySeries}
+                    formatValue={formatInstanceSecondsShort}
+                    aria-label="Instance seconds per day of the last 30 days, counted and at the edge"
                 />
             </Section>
             <div className={styles.columns}>
-                <Section title="Top queries by credits" flush>
+                <Section title="This window by app" flush>
+                    <ResponsiveTable aria-label="This window by app" columns={appColumns} rows={byApp} rowKey={row => row.app.id} empty="No query in this window" />
+                </Section>
+                <Section title="Top queries of this window" flush>
                     <ResponsiveTable
-                        aria-label="Top queries by credits"
+                        aria-label="Top queries of this window"
                         columns={queryColumns}
                         rows={topQueries}
                         rowKey={query => query.id}
                         onRowClick={query => navigate(`/history?query=${encodeURIComponent(query.id)}`)}
+                        empty="No counted query in this window"
                     />
                 </Section>
-                <Section title="Credits by user" flush>
-                    <ResponsiveTable aria-label="Credits by user" columns={userColumns} rows={CREDITS_BY_USER} rowKey={row => row.user} />
-                </Section>
             </div>
-            <Section title="Budget alerts" flush>
-                <ResponsiveTable aria-label="Budget alerts" columns={alertColumns} rows={BUDGET_ALERTS} rowKey={alert => alert.name} />
-            </Section>
         </ServicePage>
     );
 }

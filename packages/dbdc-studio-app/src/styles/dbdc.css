@@ -9,4 +9,9 @@
     --series_3: light-dark(#8250df, #a475f9);
     --series_4: light-dark(#1a7f37, #2da44e);
     --series_5: light-dark(#0969da, #218bff);
+    /* The instance seconds of a window: the ones that count toward its limit in the teal of the flavor, the free ones
+       at the edge in a quiet grey, they don't count. Usage shows no other colors. The pair passes the validator of
+       the dataviz skill on separation, the grey is below 3:1 on the card: every edge value is printed beside it. */
+    --series_counted: var(--series_1);
+    --series_edge: light-dark(#b3bec0, #55626a);
 }

@@ -199,8 +199,9 @@
 
 .entry_selected,
 .entry_selected:hover {
-    border-color: var(--color_border);
+    border-color: transparent;
     background: var(--color_bg_selected);
+    color: var(--color_fg);
 }
 
 .section_row {
