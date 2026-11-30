@@ -29,6 +29,11 @@ Worker (`salesforce.com,force.com,database.com`); the Worker sends logins and to
 database (`default` if missing), attached as `lakehouse` like the Database.com connector does. `login` is a login hint.
 The Worker writes every link again in one order, and the hash of that normalized link is the `external_ref.id`.
 
+The card is a `slack#/entities/item`: a title, "Query", "Database.com Studio", and the custom fields org, database and
+SQL. An item takes no `fields` at all, not even an empty object (`error_processing_metadata`, "invalid additional
+property: fields"). If Slack refuses an entity anyway, the Worker logs what Slack said (`response_metadata`) and
+sends it again without the custom fields, so the card still shows.
+
 ## The flow
 
 ```
@@ -126,7 +131,9 @@ to that Slack user. Slack shows the link only to the viewer.
 
 - `/dbdc-dev connect <org url> <consumer key> [database]`: makes the org the one of your links, answers with a connect
   link, only for you.
-- `/dbdc-dev <sql>`: posts the link of the query in the channel; Slack unfurls it like a pasted link.
+- `/dbdc-dev <sql>`: posts the link of the query in the channel. Slack doesn't unfurl it: an app gets no `link_shared`
+  for links in its own messages, and the answer of a slash command is one. Copy the link into a message of your own
+  until the command posts the Work Object itself (`chat.postMessage` with `metadata.entities`, needs `chat:write`).
 - `/dbdc-dev scopes <scope> …`: logs in with exactly these scopes and shows what the org granted (scopes, opaque or JWT
   token, refresh token) and whether the exchange works, also for a refreshed token. Stores nothing, shows no token.
 
@@ -137,6 +144,10 @@ Document-Isolation-Policy in Chromium 137+ (the Slack desktop client and Chrome 
 `blob:` worker with memory storage, so it also runs without an origin. It reads at most 64 MB of a result and shows the
 first 1000 rows; a click on a column header sorts in the embedded Hyper (`order by <n>`), without another request.
 `_headers` gives `/embed` the `frame-ancestors` of Slack and `Referrer-Policy: no-referrer`.
+
+A failed request shows Data Cloud's message, and below it what the embed sent (Data Cloud host, `audience`, the
+attached database, the settings, its origin, never the token), the status, every header that Data Cloud exposes to
+the page and the response body.
 
 The embed talks to Data Cloud from the viewer's browser: the Hyper endpoint has to answer CORS for
 `https://dev.dbdc.studio` and expose `x-hyperdb-status`. Without that header the embed reads only the first chunk.
@@ -169,6 +180,8 @@ The embed talks to Data Cloud from the viewer's browser: the Hyper endpoint has 
 | What you see | Cause |
 |--------------|-------|
 | no card | the app isn't installed, or the link's `org` isn't on `ORG_HOST_SUFFIXES` or a parameter is invalid (the Worker ignores the link) |
+| a link from `/dbdc-dev` stays a plain link | expected: an app's own messages don't unfurl. A pasted link does; Slack also unfurls a link only once for a while |
+| no card, `wrangler tail` shows `chat.unfurl: error_processing_metadata` | the entity has a property Slack doesn't take; the logged `response_metadata` names it |
 | a card, no Connect prompt and no panel | `entity.presentDetails` failed: `wrangler tail` shows the error; or `dev.dbdc.studio` is missing in `domain_allowlist` |
 | `redirect_uri_mismatch` on the org's page | the callback URL of the connected app |
 | an error of the org's login page about scopes | `LOGIN_SCOPES` asks for a scope that the connected app doesn't grant |
@@ -182,8 +195,11 @@ The embed talks to Data Cloud from the viewer's browser: the Hyper endpoint has 
 
 ## Open
 
-- Verify in a real workspace that Slack sends `user` in `entity_details_requested`, that it reopens the panel cleanly
-  after the login, and that links in an `in_channel` answer of the slash command unfurl.
+- Verify in a real workspace that Slack sends `user` in `entity_details_requested` and that it reopens the panel
+  cleanly after the login.
+- The slash command posts the Work Object itself (`chat.postMessage`, `chat:write`, the bot in the channel).
+- A token of at most 10 minutes in the preview URL, as Slack requires: a one-time code that the embed trades at the
+  Worker, instead of the Data Cloud token of 120 minutes.
 - Verify the CORS of the Hyper V3 endpoint of Data Cloud from `dev.dbdc.studio`, and that it exposes `x-hyperdb-status`.
 - A "Copy Slack link" action on query results in the app: the menu is `QueryResultActionMenu` of
   `@akohn/dashql-react`, so the action belongs into DashQL first.

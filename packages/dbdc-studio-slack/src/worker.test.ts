@@ -69,7 +69,7 @@ function harness(org: OrgBehavior = {}) {
             const url = String(input);
             const params = new URLSearchParams(String(init?.body ?? ''));
             calls.push({ url, params, authorization: new Headers(init?.headers).get('authorization') });
-            if (url.startsWith('https://slack.com/api/')) return json({ ok: true });
+            if (url.startsWith('https://slack.com/api/')) return json(result.slack(url.slice('https://slack.com/api/'.length), params));
             if (url === `${ORG}/services/oauth2/token`) {
                 if (params.get('grant_type') === 'authorization_code') {
                     const r = org.code ?? {
@@ -92,6 +92,8 @@ function harness(org: OrgBehavior = {}) {
     const result = {
         /// The answer of the Data Cloud token exchange, a token if not set
         a360: undefined as { status: number; body: object } | undefined,
+        /// The answer of Slack to a call
+        slack: (_method: string, _params: URLSearchParams): object => ({ ok: true }),
         env,
         kv,
         calls,
@@ -198,7 +200,26 @@ describe('the worker', () => {
         expect(entities[0].entity_payload.attributes.title.text).toBe('select name, revenue');
         expect(entities[0].entity_payload.attributes.full_size_preview.preview_url).toBeUndefined();
         expect(entities[0].entity_payload.custom_fields.find(f => f.key === 'org')?.value).toBe('acme.my.salesforce.com');
+        expect(Object.keys(entities[0].entity_payload)).not.toContain('fields');
         expect(entities[0].external_ref.id).toBe(await entityId(parseQueryLink(LINK, APP, SUFFIXES)!));
+    });
+
+    it('unfurls a plain entity when Slack refuses the custom fields', async () => {
+        const h = harness();
+        h.slack = (_method, params) =>
+            params.get('metadata')!.includes('custom_fields')
+                ? { ok: false, error: 'error_processing_metadata', response_metadata: { messages: ['[ERROR] custom_fields'] } }
+                : { ok: true };
+        await h.send(await event(linkShared([LINK])));
+        const calls = h.slackCalls('chat.unfurl');
+        expect(calls).toHaveLength(2);
+        expect(calls[1].params.get('metadata')).not.toContain('custom_fields');
+        expect(calls[1].params.get('unfurl_id')).toBe('UF1');
+
+        await h.send(await event(detailsRequested(LINK)));
+        const details = h.slackCalls('entity.presentDetails');
+        expect(details).toHaveLength(2);
+        expect(details[1].params.get('user_auth_required')).toBe('true');
     });
 
     it('asks a viewer without a connection to connect', async () => {

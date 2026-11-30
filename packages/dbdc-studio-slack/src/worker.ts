@@ -215,10 +215,9 @@ async function unfurlLinks(event: SlackEvent, rt: Runtime): Promise<void> {
     if (links.size === 0) {
         return;
     }
-    const entities = await Promise.all(
-        Array.from(links.values(), async ({ posted, link }) => ({ app_unfurl_url: posted, ...(await buildEntity(link)) })),
-    );
-    const params: Record<string, string> = { unfurls: '{}', metadata: JSON.stringify({ entities }) };
+    const entities = (plain: boolean) =>
+        Promise.all(Array.from(links.values(), async ({ posted, link }) => ({ app_unfurl_url: posted, ...(await buildEntity(link, undefined, plain)) })));
+    const params: Record<string, string> = { unfurls: '{}' };
     // unfurl_id and source identify links in the composer too, channel and ts only links of sent messages
     if (event.unfurl_id !== undefined && event.source !== undefined) {
         params.unfurl_id = event.unfurl_id;
@@ -229,7 +228,37 @@ async function unfurlLinks(event: SlackEvent, rt: Runtime): Promise<void> {
     } else {
         return;
     }
-    await callSlack('chat.unfurl', params, rt);
+    await callWithEntity('chat.unfurl', params, async plain => JSON.stringify({ entities: await entities(plain) }), rt);
+}
+
+/// Call Slack with the metadata of an entity. Slack refuses a whole entity for one field that it doesn't take
+/// (error_processing_metadata), and says little about which: the error is logged with what Slack said, and the call
+/// is made again with the plain entity, so the card still shows.
+async function callWithEntity(
+    method: string,
+    params: Record<string, string>,
+    metadata: (plain: boolean) => Promise<string>,
+    rt: Runtime,
+): Promise<void> {
+    try {
+        await callSlack(method, { ...params, metadata: await metadata(false) }, rt);
+    } catch (e) {
+        if (!(e instanceof SlackError) || !METADATA_ERRORS.has(e.code)) throw e;
+        console.error(`${e.message}, again with the plain entity`);
+        await callSlack(method, { ...params, metadata: await metadata(true) }, rt);
+    }
+}
+
+const METADATA_ERRORS = new Set(['error_processing_metadata', 'invalid_metadata']);
+
+export class SlackError extends Error {
+    constructor(
+        readonly method: string,
+        readonly code: string,
+        detail: string,
+    ) {
+        super(`${method}: ${code}${detail}`);
+    }
 }
 
 /// The signed claim of a connect link: who connects to which org
@@ -314,9 +343,10 @@ async function presentDetails(event: SlackEvent, team: string | undefined, rt: R
         return;
     }
     const params: Record<string, string> = { trigger_id: event.trigger_id };
+    const present = (preview?: string) =>
+        callWithEntity('entity.presentDetails', params, async plain => JSON.stringify(await buildEntity(link, preview, plain)), rt);
     if (team === undefined || event.user === undefined) {
-        params.metadata = JSON.stringify(await buildEntity(link, previewUrl(link, { error: 'Slack did not say who opened the card' })));
-        await callSlack('entity.presentDetails', params, rt);
+        await present(previewUrl(link, { error: 'Slack did not say who opened the card' }));
         return;
     }
     const viewer = { team, user: event.user };
@@ -329,13 +359,12 @@ async function presentDetails(event: SlackEvent, team: string | undefined, rt: R
         preview = previewUrl(link, { error: message(e) });
     }
     if (preview === null) {
-        params.metadata = JSON.stringify(await buildEntity(link));
         params.user_auth_required = 'true';
         params.user_auth_url = await connectUrl(rt, viewer, link);
+        await present();
     } else {
-        params.metadata = JSON.stringify(await buildEntity(link, preview));
+        await present(preview);
     }
-    await callSlack('entity.presentDetails', params, rt);
 }
 
 // The slash command. Its answer is the message: in the channel for a query link, else only for the user.
@@ -530,9 +559,11 @@ async function callSlack(method: string, params: Record<string, string>, rt: Run
     if (!response.ok) {
         throw new Error(`${method}: HTTP ${response.status}`);
     }
-    const result = (await response.json()) as { ok?: boolean; error?: string };
+    const result = (await response.json()) as { ok?: boolean; error?: string; response_metadata?: unknown };
     if (result.ok !== true) {
-        throw new Error(`${method}: ${result.error ?? 'unknown error'}`);
+        // Slack names the field it refuses in response_metadata, if anywhere
+        const detail = result.response_metadata === undefined ? '' : ` ${JSON.stringify(result.response_metadata)}`;
+        throw new SlackError(method, result.error ?? 'unknown_error', detail);
     }
 }
 

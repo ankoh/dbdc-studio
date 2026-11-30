@@ -146,27 +146,31 @@ export async function entityId(link: QueryLink): Promise<string> {
     return (await sha256Hex(link.url)).slice(0, 32);
 }
 
-/// The entity of a link. The unfurl only says that there is a preview, the side panel of a viewer gets its URL.
-export async function buildEntity(link: QueryLink, previewUrl?: string): Promise<Record<string, unknown>> {
+/// The entity of a link. The unfurl only says that there is a preview, the side panel of a viewer gets its URL. A plain
+/// entity leaves out the custom fields, the shape of the entities of DashQL that Slack is known to take.
+export async function buildEntity(link: QueryLink, previewUrl?: string, plain = false): Promise<Record<string, unknown>> {
     const fullSizePreview: Record<string, unknown> = { is_supported: true, mime_type: EMBED_MIME_TYPE };
     if (previewUrl !== undefined) fullSizePreview.preview_url = previewUrl;
+    const entityPayload: Record<string, unknown> = {
+        attributes: {
+            title: { text: linkTitle(link) },
+            display_type: 'Query',
+            product_name: PRODUCT_NAME,
+            full_size_preview: fullSizePreview,
+        },
+        // No `fields`: slack#/entities/item refuses it ("invalid additional property: fields"), even an empty one
+    };
+    if (!plain) {
+        entityPayload.custom_fields = [
+            { key: 'org', label: 'Org', value: new URL(link.org).hostname, type: 'string' },
+            { key: 'database', label: 'Database', value: link.database, type: 'string' },
+            { key: 'sql', label: 'SQL', value: truncate(link.sql, MAX_SQL_FIELD_LENGTH), type: 'string' },
+        ];
+    }
     return {
         entity_type: ENTITY_TYPE,
         url: link.url,
         external_ref: { id: await entityId(link), type: EXTERNAL_REF_TYPE },
-        entity_payload: {
-            attributes: {
-                title: { text: linkTitle(link) },
-                display_type: 'Query',
-                product_name: PRODUCT_NAME,
-                full_size_preview: fullSizePreview,
-            },
-            fields: {},
-            custom_fields: [
-                { key: 'org', label: 'Org', value: new URL(link.org).hostname, type: 'string' },
-                { key: 'database', label: 'Database', value: link.database, type: 'string' },
-                { key: 'sql', label: 'SQL', value: truncate(link.sql, MAX_SQL_FIELD_LENGTH), type: 'string' },
-            ],
-        },
+        entity_payload: entityPayload,
     };
 }
