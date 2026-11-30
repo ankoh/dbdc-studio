@@ -571,7 +571,7 @@
     },
     "@@rules_rust+//crate_universe:extensions.bzl%crate%<root>+crate_native": {
       "general": {
-        "bzlTransitiveDigest": "VlQgaGZgS4/MHjNifkXkiOJp0Aci+ddcu/pB9cPSMuw=",
+        "bzlTransitiveDigest": "439btRn5QEgm7h0MRdEK1BGP8Q9350RMNOltHbgwSSE=",
         "usagesDigest": "PDmO72RoS5Cy7cV7BgfECFpfuiyYtn/5UydF0P1IiFw=",
         "recordedInputs": [
           "ENV:CARGO_BAZEL_DEBUG \\0",
@@ -8563,7 +8563,7 @@
     },
     "@@rules_rust+//crate_universe/private:internal_extensions.bzl%cu_nr": {
       "general": {
-        "bzlTransitiveDigest": "/hV7EO/6PCa8zs8xmnvkznjKOI+QqPzSIeRDfKVqRxk=",
+        "bzlTransitiveDigest": "i+RqPgKdQJZT2o9ucu8dgPR5N1XYKn4SsqBjp49c1d4=",
         "usagesDigest": "ZmL90WEq2B6/NJ8rtHAqdnDPn+/9xG/GWR5K4UU4tyo=",
         "recordedInputs": [
           "REPO_MAPPING:bazel_features+,bazel_features_globals bazel_features++version_extension+bazel_features_globals",
