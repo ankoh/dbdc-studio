@@ -191,6 +191,8 @@ export const NavRail = (): React.ReactElement => {
             </div>
             <div className={styles.group}>
                 <NavRailPages wide={wide} bottom />
+                {/* The button to widen the rail is no page, a separator keeps it apart from the admin */}
+                <div className={styles.separator} role="separator" />
                 {/* The octicons show the sidebar on the right, flipped it sits on the left like the rail */}
                 <NavRailButton label={wide ? 'Collapse' : 'Expand'} wide={wide} aria-expanded={wide} onClick={toggleWide}>
                     <svg className={styles.icon_flipped} width="16px" height="16px" aria-hidden="true">
