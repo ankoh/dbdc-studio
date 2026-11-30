@@ -8,7 +8,6 @@
     height: 100%;
     min-width: 0;
     min-height: 0;
-    background: var(--color_bg_card);
 }
 
 /* The tabs scroll sideways, the button to add a script stays at their end */
@@ -48,10 +47,10 @@
     color: var(--color_fg);
 }
 
-/* The active tab joins the editor below it */
+/* The active tab joins the pane below it */
 .tab_active,
 .tab_active:hover {
-    background: var(--color_bg_card);
+    background: var(--color_bg_pane);
     color: var(--color_fg);
     box-shadow: inset 0 2px 0 var(--color_fg_subtle);
     margin-bottom: -1px;
@@ -62,11 +61,14 @@
     margin: 0 4px;
 }
 
+/* The editor, the results and the sidebar are one pane below the tabs, white on the light page and a shade of the
+   dark one (--color_bg_pane), so the gradient of the chrome runs through it */
 .body {
     display: grid;
     grid-template-columns: minmax(0, 1fr) var(--console_sidebar_width, 280px);
     min-width: 0;
     min-height: 0;
+    background: var(--color_bg_pane);
 }
 
 /* Without a sidebar the editor and the results take the whole width */
@@ -118,8 +120,6 @@
     min-height: 0;
     overflow-y: auto;
     border-left: 1px solid var(--color_border);
-    /* A white panel like the workbench on the left, also while it has no sections */
-    background: var(--color_bg_card);
 }
 
 /* A compact window shows one pane at a time above the switch of the panes at the bottom, in reach of the thumb; the
@@ -129,6 +129,7 @@
     grid-template-rows: minmax(0, 1fr) auto;
     min-width: 0;
     min-height: 0;
+    background: var(--color_bg_pane);
 }
 
 /* The switch takes the width between the margins */
@@ -137,6 +138,7 @@
     grid-column: 1;
     min-width: 0;
     padding: 6px 8px;
+    background: var(--color_bg_pane_subtle);
 }
 
 .body_compact > .main,

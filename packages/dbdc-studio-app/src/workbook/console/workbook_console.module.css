@@ -27,6 +27,8 @@
 .editor {
     /* The text of the script in the size and spacing of the editors of the feed */
     --font_size_editor: var(--font_size_compact);
+    /* The editor fills the pane of the console and shows its background, the shade of the dark page */
+    --code_bg: transparent;
     width: 100%;
     height: 100%;
     min-height: 0;
