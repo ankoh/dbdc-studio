@@ -15,7 +15,7 @@ DashQL goes into DashQL, not here.
 
 - Layout: `packages/dbdc-studio-app` (the web app and the bundle of the native host), `packages/dbdc-studio-native`
   (the Tauri host for macOS and iOS), `packages/dbdc-studio-slack` (the Slack app, a Cloudflare Worker, see
-  `design/slack_app.md`), `misc/logo` (the icons of macOS, iOS and the favicons, see its `README.md`),
+  `design/slack.md`), `misc/logo` (the icons of macOS, iOS and the favicons, see its `README.md`),
   `tools/pack` (publishes the desktop releases to get.dbdc.studio)
 - Build and release: `misc/build_bazel_cache.md` (remote cache), `misc/build_signing.md` (macOS signing and the update
   key), `misc/ios_signing.md` (the iOS apps and TestFlight), `misc/deploy_cloudflare_pages.md` (deploying dbdc.studio,

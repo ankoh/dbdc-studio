@@ -1,4 +1,4 @@
-// One Worker per channel, each on its own path of slack.dbdc.studio, see docs/design/slack_app.md.
+// One Worker per channel, each on its own path of slack.dbdc.studio, see docs/design/slack.md.
 //   wrangler deploy --env dev
 // The secrets belong to the Slack app of the channel and to the Worker:
 //   wrangler secret put SLACK_SIGNING_SECRET --env dev
@@ -21,7 +21,8 @@
         "APP_ORIGIN": "https://dev.dbdc.studio",
         "WORKER_ORIGIN": "https://slack.dbdc.studio",
         "ORG_HOST_SUFFIXES": "salesforce.com,force.com,database.com",
-        "COMMAND": "/dbdc-dev"
+        "COMMAND": "/dbdc-dev",
+        "LOGIN_SCOPES": "api cdp_query_api refresh_token"
       },
       "kv_namespaces": [{ "binding": "TOKENS", "id": "613b283757ec4f05a2384b2e4bc60682" }]
     }

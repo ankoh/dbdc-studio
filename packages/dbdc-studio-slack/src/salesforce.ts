@@ -24,6 +24,8 @@ export interface CoreTokens {
     instanceUrl: string;
     /// The identity URL of the user, e.g. https://login.salesforce.com/id/<org id>/<user id>
     id?: string;
+    /// The scopes of the token, space-separated, as the org reports them
+    scope?: string;
 }
 
 export interface DataCloudToken {
@@ -42,6 +44,8 @@ export function authorizationUrl(params: {
     challenge: string;
     state: string;
     login?: string;
+    /// The scopes to ask for, space-separated; all scopes of the connected app if not set
+    scope?: string;
 }): string {
     const url = new URL('/services/oauth2/authorize', params.org);
     url.searchParams.set('response_type', 'code');
@@ -51,6 +55,7 @@ export function authorizationUrl(params: {
     url.searchParams.set('code_challenge_method', 'S256');
     url.searchParams.set('state', params.state);
     if (params.login !== undefined) url.searchParams.set('login_hint', params.login);
+    if (params.scope !== undefined) url.searchParams.set('scope', params.scope);
     return url.toString();
 }
 
@@ -85,6 +90,7 @@ function readCoreTokens(body: Record<string, unknown>, hostSuffixes: string[]): 
         refreshToken: typeof body.refresh_token === 'string' && body.refresh_token.length > 0 ? body.refresh_token : undefined,
         instanceUrl,
         id: typeof body.id === 'string' ? body.id : undefined,
+        scope: typeof body.scope === 'string' ? body.scope : undefined,
     };
 }
 
@@ -122,6 +128,28 @@ export async function refreshCoreToken(
     return readCoreTokens(body, hostSuffixes);
 }
 
+/// The format of a core access token. /services/a360/token rejects JWT-based core tokens ("Issue JSON Web Token
+/// (JWT)-based access tokens for named users" of the connected app), opaque ones look like 00D…!….
+export function tokenFormat(token: string): 'JWT' | 'opaque' {
+    const header = token.split('.').length === 3 ? decodeJwtPart(token.split('.')[0]) : null;
+    return header !== null && typeof header.alg === 'string' ? 'JWT' : 'opaque';
+}
+
+function decodeJwtPart(part: string): Record<string, unknown> | null {
+    try {
+        const text = atob(part.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((part.length + 3) % 4));
+        const value = JSON.parse(new TextDecoder().decode(Uint8Array.from(text, c => c.charCodeAt(0)))) as unknown;
+        return typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : null;
+    } catch {
+        return null;
+    }
+}
+
+/// What a diagnosis may show of a core token: its scopes and format, never the token
+export function describeCoreToken(core: CoreTokens): string {
+    return `scopes: ${core.scope ?? '(not reported)'}, format: ${tokenFormat(core.accessToken)}`;
+}
+
 /// The payload of a JWT, without checking its signature: Data Cloud checks it
 export function decodeJwtPayload(jwt: string): Record<string, unknown> | null {
     const parts = jwt.split('.');
@@ -147,7 +175,10 @@ export async function exchangeDataCloudToken(
         subject_token: core.accessToken,
         subject_token_type: 'urn:ietf:params:oauth:token-type:access_token',
     });
-    if (status !== 200) throw new SalesforceError(`Data Cloud token exchange failed: ${oauthError(body, status)}`);
+    if (status !== 200) {
+        // The exchange takes over the scopes of the core token, name them: a scope that Data Cloud doesn't allow fails it
+        throw new SalesforceError(`Data Cloud token exchange failed: ${oauthError(body, status)} (Salesforce token ${describeCoreToken(core)})`);
+    }
     const token = body.access_token;
     if (typeof token !== 'string' || decodeJwtPayload(token) === null) {
         throw new SalesforceError('the Data Cloud token exchange returned no JWT');

@@ -1,5 +1,5 @@
 // The Slack app of DBDC Studio as a Cloudflare Worker: query links become Work Objects whose side panel runs the query
-// as the viewer, see docs/design/slack_app.md.
+// as the viewer, see docs/design/slack.md.
 //
 // One Worker per channel on its own path of slack.dbdc.studio, e.g. /dev/*:
 //   POST /dev/events     Slack's events: link_shared → chat.unfurl, entity_details_requested → entity.presentDetails
@@ -15,10 +15,12 @@ import { buildEntity, buildLinkUrl, DEFAULT_DATABASE, parseHostSuffixes, parseQu
 import { renderPage } from './pages.js';
 import {
     authorizationUrl,
+    describeCoreToken,
     exchangeCode,
     exchangeDataCloudToken,
     refreshCoreToken,
     SalesforceError,
+    type CoreTokens,
     type DataCloudToken,
 } from './salesforce.js';
 import { TokenStore, type KeyValueStore, type Viewer } from './store.js';
@@ -34,6 +36,9 @@ export interface Env {
     ORG_HOST_SUFFIXES: string;
     /// The name of the slash command, e.g. /dbdc-dev
     COMMAND: string;
+    /// The scopes of a login, space-separated, e.g. `api cdp_query_api refresh_token`. The exchange for a Data Cloud token
+    /// needs cdp_query_api (cdp_api alone gets invalid_scope), the connected app must grant every one of them.
+    LOGIN_SCOPES?: string;
     /// Basic Information → App Credentials → Signing Secret
     SLACK_SIGNING_SECRET: string;
     /// OAuth & Permissions → Bot User OAuth Token
@@ -235,11 +240,18 @@ interface ConnectClaim {
     k: string;
     d: string;
     l?: string;
+    /// The scopes of a diagnosis: the login reports what the org and Data Cloud answer instead of connecting
+    s?: string;
     /// Expiry, seconds since the epoch
     e: number;
 }
 
-export async function connectUrl(rt: Runtime, viewer: Viewer, org: { org: string; consumerKey: string; database: string; login?: string }): Promise<string> {
+export async function connectUrl(
+    rt: Runtime,
+    viewer: Viewer,
+    org: { org: string; consumerKey: string; database: string; login?: string },
+    diagnoseScope?: string,
+): Promise<string> {
     const claim: ConnectClaim = {
         t: viewer.team,
         u: viewer.user,
@@ -247,6 +259,7 @@ export async function connectUrl(rt: Runtime, viewer: Viewer, org: { org: string
         k: org.consumerKey,
         d: org.database,
         l: org.login,
+        s: diagnoseScope,
         e: rt.deps.now() + CONNECT_LINK_TTL_SECONDS,
     };
     const url = new URL(`/${rt.env.CHANNEL}/connect`, rt.env.WORKER_ORIGIN);
@@ -339,7 +352,8 @@ async function handleCommand(form: URLSearchParams, rt: Runtime): Promise<Respon
     const viewer = { team, user };
     const usage =
         `\`${command} <sql>\` posts a query link that runs as whoever opens it.\n` +
-        `\`${command} connect <org url> <consumer key> [database]\` connects you to an org and makes it the org of your links.`;
+        `\`${command} connect <org url> <consumer key> [database]\` connects you to an org and makes it the org of your links.\n` +
+        `\`${command} scopes <scope> [<scope> …]\` logs in to your org with only these scopes and reports what Salesforce and Data Cloud answer.`;
     if (text === '' || text === 'help') {
         return ephemeral(usage);
     }
@@ -361,6 +375,15 @@ async function handleCommand(form: URLSearchParams, rt: Runtime): Promise<Respon
     const defaults = await rt.store.getDefault(viewer);
     if (defaults === null) {
         return ephemeral(`Pick an org first.\n${usage}`);
+    }
+    const scopes = /^scopes\s+(.+)$/i.exec(text);
+    if (scopes !== null) {
+        const scope = scopes[1].split(/[\s,]+/).filter(s => s.length > 0);
+        if (!scope.every(s => /^[A-Za-z0-9_:.-]{1,64}$/.test(s))) {
+            return ephemeral('A scope is a name like api, cdp_api or refresh_token.');
+        }
+        const link = await connectUrl(rt, viewer, defaults, scope.join(' '));
+        return ephemeral(`Log in with the scopes ${scope.join(' ')} on ${new URL(defaults.org).hostname}, nothing is stored: ${link}`);
     }
     const url = buildLinkUrl(rt.env.APP_ORIGIN, { ...defaults, sql: text });
     if (parseQueryLink(url, rt.env.APP_ORIGIN, rt.hostSuffixes) === null) {
@@ -390,6 +413,7 @@ async function startLogin(request: Request, rt: Runtime): Promise<Response> {
         database: claim.d,
         login: claim.l,
         verifier,
+        diagnoseScope: claim.s,
     });
     const location = authorizationUrl({
         org,
@@ -398,6 +422,7 @@ async function startLogin(request: Request, rt: Runtime): Promise<Response> {
         challenge,
         state: nonce,
         login: claim.l,
+        scope: claim.s ?? (rt.env.LOGIN_SCOPES?.trim() || undefined),
     });
     return new Response(null, { status: 302, headers: { location, 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' } });
 }
@@ -424,21 +449,31 @@ async function finishLogin(request: Request, rt: Runtime): Promise<Response> {
         return renderPage(400, 'The org sent no code', '');
     }
     const viewer = { team: pending.team, user: pending.user };
+    let core: CoreTokens;
     try {
-        const core = await exchangeCode(
+        core = await exchangeCode(
             rt.deps.fetch,
             { org: pending.org, consumerKey: pending.consumerKey, redirectUri: redirectUri(rt.env), code, verifier: pending.verifier },
             rt.hostSuffixes,
         );
+    } catch (e) {
+        return renderPage(502, 'The login failed', message(e));
+    }
+    if (pending.diagnoseScope !== undefined) {
+        return diagnose(rt, pending, core);
+    }
+    try {
+        // The exchange first: whether Data Cloud takes the token says more than whether there is a refresh token
+        const now = rt.deps.now();
+        const token = await exchangeDataCloudToken(rt.deps.fetch, core, rt.hostSuffixes, now);
         if (core.refreshToken === undefined) {
             return renderPage(
                 400,
                 'The org gave no refresh token',
-                'Add the scope "Perform requests at any time (refresh_token, offline_access)" to the connected app.',
+                'Data Cloud accepted the login, but without a refresh token the Worker cannot keep it. Add the scope "Perform requests at any time (refresh_token, offline_access)" to the connected app.',
+                [['Salesforce token', describeCoreToken(core)]],
             );
         }
-        const now = rt.deps.now();
-        const token = await exchangeDataCloudToken(rt.deps.fetch, core, rt.hostSuffixes, now);
         await rt.store.putConnection(viewer, {
             org: pending.org,
             consumerKey: pending.consumerKey,
@@ -452,6 +487,35 @@ async function finishLogin(request: Request, rt: Runtime): Promise<Response> {
         return renderPage(502, 'The login failed', message(e));
     }
     return renderPage(200, 'Connected', `${new URL(pending.org).hostname} is connected. Close this tab and open the card in Slack again.`);
+}
+
+/// The report of a diagnosis: the scopes and format of the core token, the exchange, and the same for one refresh.
+/// Shows no token and keeps nothing.
+async function diagnose(rt: Runtime, pending: { org: string; consumerKey: string; diagnoseScope?: string }, core: CoreTokens): Promise<Response> {
+    const rows: [string, string][] = [
+        ['Org', new URL(pending.org).hostname],
+        ['Requested scopes', pending.diagnoseScope ?? ''],
+        ['Granted', describeCoreToken(core)],
+        ['Refresh token', core.refreshToken === undefined ? 'no' : 'yes'],
+    ];
+    const exchange = async (token: CoreTokens): Promise<string> => {
+        try {
+            const dc = await exchangeDataCloudToken(rt.deps.fetch, token, rt.hostSuffixes, rt.deps.now());
+            return `ok: ${new URL(dc.hyperUrl).hostname}, expires in ${Math.round((dc.expiresAt - rt.deps.now()) / 60)} min`;
+        } catch (e) {
+            return message(e);
+        }
+    };
+    rows.push(['Exchange', await exchange(core)]);
+    if (core.refreshToken !== undefined) {
+        try {
+            const refreshed = await refreshCoreToken(rt.deps.fetch, { ...pending, refreshToken: core.refreshToken }, rt.hostSuffixes);
+            rows.push(['Refreshed', describeCoreToken(refreshed)], ['Exchange of the refreshed token', await exchange(refreshed)]);
+        } catch (e) {
+            rows.push(['Refresh', message(e)]);
+        }
+    }
+    return renderPage(200, 'Diagnosis', 'Nothing was stored. Revoke the grant in the org (Connected Apps OAuth Usage) if you like.', rows);
 }
 
 async function callSlack(method: string, params: Record<string, string>, rt: Runtime): Promise<void> {

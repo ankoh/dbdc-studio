@@ -1,4 +1,4 @@
-// The embed of a query link, the side panel of a Slack Work Object, see docs/design/slack_app.md.
+// The embed of a query link, the side panel of a Slack Work Object, see docs/design/slack.md.
 //
 //   /embed?org=<origin>&key=<consumer key>&db=<database>&sql=<base64url>[&title=…]#hyper=<origin>&token=<jwt>
 //

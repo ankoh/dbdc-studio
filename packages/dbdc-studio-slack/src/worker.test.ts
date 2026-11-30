@@ -52,6 +52,7 @@ function harness(org: OrgBehavior = {}) {
         WORKER_ORIGIN: WORKER,
         ORG_HOST_SUFFIXES: SUFFIXES.join(','),
         COMMAND: '/dbdc-dev',
+        LOGIN_SCOPES: 'api cdp_query_api refresh_token',
         SLACK_SIGNING_SECRET: 'signing-secret',
         SLACK_BOT_TOKEN: 'xoxb-test',
         TOKEN_SECRET: 'a-token-secret-of-at-least-32-characters',
@@ -81,13 +82,16 @@ function harness(org: OrgBehavior = {}) {
                 return json(r.body, r.status);
             }
             if (url === `${ORG}/services/a360/token`) {
+                if (result.a360 !== undefined) return json(result.a360.body, result.a360.status);
                 return json({ access_token: DC_JWT, instance_url: 'tenant.c360a.salesforce.com', expires_in: 7200 });
             }
             return json({ error: 'unexpected' }, 500);
         },
     };
     const ctx = { waitUntil: (p: Promise<unknown>) => void pending.push(p) };
-    return {
+    const result = {
+        /// The answer of the Data Cloud token exchange, a token if not set
+        a360: undefined as { status: number; body: object } | undefined,
         env,
         kv,
         calls,
@@ -103,6 +107,7 @@ function harness(org: OrgBehavior = {}) {
             return response;
         },
     };
+    return result;
 }
 
 async function signed(path: string, body: string, contentType: string, options: { secret?: string; timestamp?: number; headers?: Record<string, string> } = {}) {
@@ -219,6 +224,7 @@ describe('the worker', () => {
         expect(authorize.searchParams.get('client_id')).toBe(KEY);
         expect(authorize.searchParams.get('redirect_uri')).toBe(`${WORKER}/dev/oauth`);
         expect(authorize.searchParams.get('code_challenge_method')).toBe('S256');
+        expect(authorize.searchParams.get('scope')).toBe('api cdp_query_api refresh_token');
 
         const done = await h.send(new Request(`${WORKER}/dev/oauth?code=the-code&state=${authorize.searchParams.get('state')}`));
         expect(done.status).toBe(200);
@@ -293,6 +299,47 @@ describe('the worker', () => {
         const valid = h.slackCalls('entity.presentDetails')[0].params.get('user_auth_url')!;
         h.setNow(NOW + 31 * 60);
         expect((await h.send(new Request(valid))).status).toBe(400);
+    });
+
+    it('names the scopes of the Salesforce token when the Data Cloud exchange fails', async () => {
+        const h = harness({ code: { status: 200, body: { access_token: 'core-1', refresh_token: 'refresh-1', instance_url: ORG, scope: 'api refresh_token full' } } });
+        h.a360 = { status: 400, body: { error: 'invalid_scope', error_description: 'the requested scope is not allowed' } };
+        const done = await connectViewer(h);
+        expect(done.status).toBe(502);
+        expect(await done.text()).toContain('invalid_scope: the requested scope is not allowed (Salesforce token scopes: api refresh_token full, format: opaque)');
+    });
+
+    it('tells a JWT-based core token apart from an opaque one', async () => {
+        const h = harness({ code: { status: 200, body: { access_token: jwt({ sub: '005' }), refresh_token: 'refresh-1', instance_url: ORG, scope: 'api cdp_api' } } });
+        h.a360 = { status: 400, body: { error: 'invalid_request' } };
+        expect(await (await connectViewer(h)).text()).toContain('format: JWT');
+    });
+
+    it('diagnoses a login with chosen scopes without keeping anything', async () => {
+        const h = harness({
+            code: { status: 200, body: { access_token: 'core-1', refresh_token: 'refresh-1', instance_url: ORG, scope: 'refresh_token api cdp_api' } },
+            refresh: { status: 200, body: { access_token: 'core-2', instance_url: ORG, scope: 'refresh_token api cdp_api' } },
+        });
+        await h.send(await command({ text: `connect ${ORG} ${KEY} sales` }));
+        const reply = (await (await h.send(await command({ text: 'scopes api, cdp_api refresh_token' }))).json()) as { text: string };
+        const link = /(https:\/\/slack\.dbdc\.studio\/dev\/connect\?s=\S+)/.exec(reply.text)![1];
+        const authorize = new URL((await h.send(new Request(link))).headers.get('location')!);
+        expect(authorize.searchParams.get('scope')).toBe('api cdp_api refresh_token');
+        h.a360 = { status: 400, body: { error: 'invalid_scope', error_description: 'the requested scope is not allowed' } };
+        const page = await (await h.send(new Request(`${WORKER}/dev/oauth?code=c&state=${authorize.searchParams.get('state')}`))).text();
+        expect(page).toContain('Diagnosis');
+        expect(page).toContain('scopes: refresh_token api cdp_api, format: opaque');
+        expect(page).toContain('Exchange of the refreshed token');
+        expect(page).toContain('invalid_scope');
+        for (const secret of ['core-1', 'core-2', 'refresh-1']) expect(page).not.toContain(secret);
+        expect([...h.kv.values.keys()].filter(k => k.startsWith('conn:') || k.startsWith('dc:'))).toEqual([]);
+    });
+
+    it('rejects a scope that is not a name', async () => {
+        const h = harness();
+        await h.send(await command({ text: `connect ${ORG} ${KEY}` }));
+        const reply = (await (await h.send(await command({ text: 'scopes api <script>' }))).json()) as { text: string };
+        expect(reply.text).toContain('A scope is a name');
     });
 
     it('fails the login without a refresh token', async () => {

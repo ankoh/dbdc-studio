@@ -1,6 +1,6 @@
 # The Slack app of the dev channel. Paste into api.slack.com/apps → Create New App → From a manifest, or the App
 # Manifest of the existing app, after the Worker dbdc-studio-slack-dev is deployed with SLACK_SIGNING_SECRET: Slack
-# checks the request URL when the manifest is saved. See docs/design/slack_app.md.
+# checks the request URL when the manifest is saved. See docs/design/slack.md.
 display_information:
   name: Database.com Studio Dev
   description: Queries on Database.com as Work Objects, run as whoever opens them
@@ -12,7 +12,7 @@ features:
     - command: /dbdc-dev
       url: https://slack.dbdc.studio/dev/commands
       description: Post a query link, or connect to an org
-      usage_hint: "<sql> | connect <org url> <consumer key> [database]"
+      usage_hint: "<sql> | connect <org url> <consumer key> [database] | scopes <scope> …"
       should_escape: false
   unfurl_domains:
     - dev.dbdc.studio

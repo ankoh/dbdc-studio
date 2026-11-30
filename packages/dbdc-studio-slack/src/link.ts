@@ -1,4 +1,4 @@
-// Query links and their Work Objects, see docs/design/slack_app.md.
+// Query links and their Work Objects, see docs/design/slack.md.
 //
 //   https://dev.dbdc.studio/embed?org=<origin>&key=<consumer key>&db=<database>&sql=<base64url>[&login=…][&title=…]
 //

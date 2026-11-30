@@ -49,6 +49,8 @@ export interface DefaultOrg extends OrgRef {
 
 export interface PendingLogin extends Viewer, DefaultOrg {
     verifier: string;
+    /// The scopes of a diagnosis (`/dbdc-dev scopes …`), which reports instead of connecting
+    diagnoseScope?: string;
 }
 
 function safe(part: string): string {

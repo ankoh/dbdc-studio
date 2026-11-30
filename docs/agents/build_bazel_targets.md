@@ -32,7 +32,7 @@ pnpm dev                                                 # the dev server on htt
 | `//misc/logo:app_icon_icns`, `:app_icon_icns_dev` | The `.icns` of DBDC Studio and DBDC Studio Dev, see `misc/logo/README.md` |
 | `//misc/logo:app_icon_testflight`, `:app_icon_testflight_dev`, `:app_icon_ios_sim`, `:app_icon_ios_sim_dev` | The icons of iOS: the PNGs of TestFlight and the catalogs compiled for the simulator (macOS only) |
 | `//misc/logo:favicons` | `favicon.svg`, `favicon.ico` and `apple-touch-icon.png` of the app |
-| `//packages/dbdc-studio-slack:test`, `:tsc_typecheck_test`, `:eslint_test` | The Slack app (a Cloudflare Worker): its events, logins and token store in Node against a fake Slack and org, the type check against the WebWorker lib. Wrangler deploys it, see `docs/design/slack_app.md` |
+| `//packages/dbdc-studio-slack:test`, `:tsc_typecheck_test`, `:eslint_test` | The Slack app (a Cloudflare Worker): its events, logins and token store in Node against a fake Slack and org, the type check against the WebWorker lib. Wrangler deploys it, see `docs/design/slack.md` |
 | `//tools/pack:pack` | The release tool: `publish` uploads the macOS package and the update manifests to get.dbdc.studio, `vacuum` removes expired releases, `coverage-badge` renders the coverage badge |
 | `//bazel:eslint_fix` | ESLint with `--fix` on the workspace |
 

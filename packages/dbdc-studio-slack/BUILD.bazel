@@ -4,7 +4,7 @@ load("@npm//:vitest/package_json.bzl", vitest_bin = "bin")
 load("//bazel:eslint.bzl", "eslint_test")
 
 # The Slack app of DBDC Studio, a Cloudflare Worker that turns query links into Work Objects, see
-# docs/design/slack_app.md. Wrangler bundles src/worker.ts itself when it deploys, so nothing is compiled here.
+# docs/design/slack.md. Wrangler bundles src/worker.ts itself when it deploys, so nothing is compiled here.
 
 _SOURCES = glob(["src/**/*.ts"])
 

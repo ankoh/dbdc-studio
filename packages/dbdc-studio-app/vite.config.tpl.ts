@@ -198,7 +198,7 @@ export default vite.defineConfig(({ mode }) => {
                 input: {
                     app: path.join(entrypointsDir, 'index.html'),
                     oauth: path.join(entrypointsDir, 'oauth.html'),
-                    // The query of a link in the side panel of Slack, see docs/design/slack_app.md
+                    // The query of a link in the side panel of Slack, see docs/design/slack.md
                     embed: path.join(entrypointsDir, 'embed.html'),
                 },
                 output: {

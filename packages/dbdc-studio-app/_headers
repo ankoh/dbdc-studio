@@ -11,7 +11,7 @@
 /static/js/*
   Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval' blob:; worker-src 'self' blob:; connect-src 'self' blob: data: http: https: ws: wss:
 
-# The embed of a query link is framed by Slack, see docs/design/slack_app.md. A browser checks every frame above the
+# The embed of a query link is framed by Slack, see docs/design/slack.md. A browser checks every frame above the
 # embed against the list. frame-ancestors has no effect in a <meta> policy, so it is a header. Pages serves embed.html
 # as /embed. The fragment of the embed carries a token: no referrer, no cache.
 /embed
