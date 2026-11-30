@@ -1,14 +1,14 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-flavor="dbcom">
     <head>
         <meta charset="UTF-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
         <meta name="referrer" content="no-referrer" />
-        <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'wasm-unsafe-eval' 'self'; style-src 'unsafe-inline' 'self'; font-src 'self' data:; connect-src 'self' blob: data: https:; worker-src blob: 'self'" />
+        <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'wasm-unsafe-eval' 'self'; style-src 'unsafe-inline' 'self'; font-src 'self' data:; img-src 'self' data: blob:; connect-src 'self' blob: data: https:; worker-src blob: 'self'" />
         <title>Database.com Studio Query</title>
     </head>
     <body>
-        <main id="root"></main>
-        <script type="module" src="../src/embed/embed.ts"></script>
+        <div id="root"></div>
+        <script type="module" src="../src/embed/embed_main.tsx"></script>
     </body>
 </html>

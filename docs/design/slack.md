@@ -139,18 +139,26 @@ to that Slack user. Slack shows the link only to the viewer.
 
 ## The embed
 
-`entrypoints/embed.html`, `src/embed/embed.ts` (no React), `src/embed/hyper_http.ts`. It needs cross-origin isolation:
-Document-Isolation-Policy in Chromium 137+ (the Slack desktop client and Chrome or Edge). It starts hyperdb-wasm from a
-`blob:` worker with memory storage, so it also runs without an origin. It reads at most 64 MB of a result and shows the
-first 1000 rows; a click on a column header sorts in the embedded Hyper (`order by <n>`), without another request.
-`_headers` gives `/embed` the `frame-ancestors` of Slack and `Referrer-Policy: no-referrer`.
+`entrypoints/embed.html`, `src/embed/embed_main.tsx`: the query as cards in the style of the app (the dbcom flavor,
+the sections of the service pages). It runs a runtime of DashQL of its own (`embed_runtime.tsx`): the core, the
+embedded Hyper of the app and the http client of the browser, no storage, workbooks, OAuth or catalog. The token of the
+fragment becomes a Hyper-over-HTTP connection (`V3_HTTP`): the endpoint of the Data Cloud tenant, the token and the
+tenant as `authorization` and `audience` in `metadata`, `hyper.cloud:<db>` as `lakehouse` in `attachedDatabases`,
+`read_after_write_data_consistency` in `queryParameters`, what the Database.com connector of the app sets after its
+login. The setup of the connection runs `select 1 as healthy`, then the query runs with `analyzeResults`.
 
-A failed request shows Data Cloud's message, and below it what the embed sent (Data Cloud host, `audience`, the
-attached database, the settings, its origin, never the token), the status, every header that Data Cloud exposes to
-the page and the response body.
+- The query card: the title, the org, the database, the SQL.
+- The run card: the progress panel of the app, and the log of the run with the steps of the embed and the lines of
+  the runtime, with their times.
+- The result card: the data table of the app with the plots of the columns (types, histograms, distinct values),
+  computed in the embedded Hyper; sorting and search run there too.
+- The error card: the message of Hyper and its details (SQLSTATE, source, the line with a caret, the position), read
+  by the runtime from the status header of the failed request.
 
-The embed talks to Data Cloud from the viewer's browser: the Hyper endpoint has to answer CORS for
-`https://dev.dbdc.studio` and expose `x-hyperdb-status`. Without that header the embed reads only the first chunk.
+It needs cross-origin isolation (Document-Isolation-Policy in Chromium 137+: the Slack desktop client, Chrome, Edge)
+and a secure context: a host on https. `_headers` gives `/embed` the `frame-ancestors` of Slack and
+`Referrer-Policy: no-referrer`. The embed talks to Data Cloud from the viewer's browser: the Hyper endpoint has to
+answer CORS for `https://dev.dbdc.studio` and expose `x-hyperdb-status`, as it does (2026-11-30).
 
 ## Setup of dev
 
@@ -200,7 +208,6 @@ The embed talks to Data Cloud from the viewer's browser: the Hyper endpoint has 
 - The slash command posts the Work Object itself (`chat.postMessage`, `chat:write`, the bot in the channel).
 - A token of at most 10 minutes in the preview URL, as Slack requires: a one-time code that the embed trades at the
   Worker, instead of the Data Cloud token of 120 minutes.
-- Verify the CORS of the Hyper V3 endpoint of Data Cloud from `dev.dbdc.studio`, and that it exposes `x-hyperdb-status`.
 - A "Copy Slack link" action on query results in the app: the menu is `QueryResultActionMenu` of
   `@akohn/dashql-react`, so the action belongs into DashQL first.
 - stable and latest channels; deploying the Worker from CI; removing the records of a user who uninstalls.

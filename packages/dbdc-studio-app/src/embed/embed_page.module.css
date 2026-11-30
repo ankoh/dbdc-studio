@@ -1,0 +1,217 @@
+/* The side panel of a query link: cards on the page background of the app, in the colors of the dbcom flavor. The
+   cards follow the sections of the service pages (service_page.module.css). */
+
+.page {
+    box-sizing: border-box;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 10px;
+    background: var(--page_background, var(--color_bg_pane));
+    color: var(--color_fg);
+    font-family: var(--font_family);
+    font-size: var(--font_size_small);
+}
+
+.card {
+    min-width: 0;
+    border: 1px solid var(--color_border);
+    border-radius: var(--border_radius);
+    background: var(--color_bg_card);
+    overflow: hidden;
+}
+
+.card_error {
+    border-color: var(--color_danger_border, var(--color_border));
+}
+
+.card_header {
+    padding: 12px 14px 10px;
+}
+
+.eyebrow {
+    color: var(--color_fg_muted);
+    font-size: var(--font_size_caption);
+    font-weight: 500;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+
+.title {
+    margin: 2px 0 0;
+    font-size: var(--font_size_body);
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-top: 4px;
+    color: var(--color_fg_muted);
+}
+
+.badge {
+    padding: 1px 7px;
+    border: 1px solid var(--color_border_muted);
+    border-radius: 999px;
+    font-size: var(--font_size_caption);
+    font-family: var(--font_family_mono);
+}
+
+.sql {
+    border-top: 1px solid var(--color_border_muted);
+}
+
+.sql summary,
+.log summary {
+    padding: 8px 14px;
+    color: var(--color_fg_muted);
+    cursor: pointer;
+    user-select: none;
+}
+
+.sql pre {
+    margin: 0;
+    padding: 0 14px 12px;
+    max-height: 30vh;
+    overflow: auto;
+    font: 12px/1.5 var(--font_family_mono);
+    white-space: pre-wrap;
+}
+
+.section_header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 38px;
+    padding: 0 12px 0 14px;
+    border-bottom: 1px solid var(--color_border_muted);
+}
+
+.section_title {
+    flex: 1;
+    margin: 0;
+    font-size: var(--font_size_body);
+    font-weight: 600;
+}
+
+.card_body {
+    padding: 12px 14px;
+}
+
+.message_title {
+    font-weight: 600;
+}
+
+.message_text {
+    margin-top: 2px;
+    color: var(--color_fg_muted);
+    overflow-wrap: anywhere;
+}
+
+.status {
+    padding: 1px 8px;
+    border-radius: 999px;
+    font-size: var(--font_size_caption);
+    font-weight: 600;
+}
+
+.status_running {
+    color: var(--color_accent_fg);
+    background: var(--color_accent_muted);
+}
+
+.status_ok {
+    color: var(--color_success_fg);
+    background: var(--color_success_muted);
+}
+
+.status_error {
+    color: var(--color_danger_fg);
+    background: var(--color_danger_muted);
+}
+
+.progress {
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--color_border_muted);
+}
+
+.log ol {
+    margin: 0;
+    padding: 0 14px 10px;
+    list-style: none;
+    max-height: 220px;
+    overflow: auto;
+    font: 12px/1.6 var(--font_family_mono);
+}
+
+.log li {
+    display: flex;
+    gap: 10px;
+}
+
+.log_time {
+    flex: none;
+    width: 4.5em;
+    text-align: right;
+    color: var(--color_fg_muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.log_text {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+}
+
+.log_step .log_text {
+    font-weight: 600;
+}
+
+.log_error .log_text {
+    color: var(--color_danger_fg);
+}
+
+.error_message {
+    color: var(--color_danger_fg);
+    font-weight: 500;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+}
+
+.error_table {
+    margin-top: 10px;
+    width: 100%;
+    border-collapse: collapse;
+    font-size: var(--font_size_caption);
+}
+
+.error_table th,
+.error_table td {
+    padding: 4px 8px 4px 0;
+    border-top: 1px solid var(--color_border_muted);
+    text-align: left;
+    vertical-align: top;
+    overflow-wrap: anywhere;
+}
+
+.error_table th {
+    white-space: nowrap;
+    color: var(--color_fg_muted);
+    font-weight: 500;
+}
+
+.error_table pre {
+    margin: 0;
+    font: 12px/1.45 var(--font_family_mono);
+    white-space: pre-wrap;
+}
+
+.result {
+    display: flex;
+    flex-direction: column;
+}
