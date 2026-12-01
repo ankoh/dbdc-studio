@@ -243,8 +243,9 @@ export interface StripItem {
     label: string;
 }
 
+/// A good run takes the first series color, the Verdigris of the Database.com charts, not the green of the status tokens
 const STRIP_COLORS: Record<StripItem['status'], string> = {
-    good: 'var(--color_success_emphasis)',
+    good: 'var(--series_1)',
     warning: 'var(--color_attention_fg)',
     critical: 'var(--color_danger_emphasis)',
 };
