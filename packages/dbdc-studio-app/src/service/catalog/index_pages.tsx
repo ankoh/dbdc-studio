@@ -1,8 +1,9 @@
 // The indexes of the catalog: lookup indexes of the OLTP tables and the lakehouse, keyword indexes for full-text
 // search and vector indexes for similarity search. The list shows what every index costs and whether it is used, as
 // pg_stat_user_indexes does; the detail of an index shows its build, its definition, and what its kind adds: the
-// fields and the top terms of a keyword index (as Elasticsearch shows an index), the embedding, the HNSW graph and
-// the measured recall of a vector index (as Pinecone shows an index). A mock with fake data.
+// fields and the top terms of a keyword index (as Elasticsearch shows an index), the embedding and the measured
+// recall and latency of a vector index. A kind says what an index serves, the data structure behind it stays hidden.
+// A mock with fake data.
 import * as React from 'react';
 import * as styles from './index_pages.module.css';
 import * as layouts from '../service_layouts.module.css';
@@ -156,25 +157,16 @@ function KindSections(props: { index: CatalogIndex }): React.ReactElement | null
     if (index.vector != null) {
         const vector = index.vector;
         return (
-            <div className={layouts.columns}>
-                <Section title="Search quality">
-                    <div className={styles.quality}>
-                        <div className={styles.build_figure}>
-                            <strong>{(vector.recall * 100).toFixed(1)}%</strong>
-                            <span className={layouts.muted}>recall at 10, measured on 1,000 sampled queries</span>
-                        </div>
-                        <ProgressBar value={vector.recall} label="Recall at 10" />
-                        <KeyValueList items={[
-                            ['Latency', `${vector.latencyP50} ms median, ${vector.latencyP95} ms at p95`],
-                            ['ef_search', `${vector.efSearch}, higher finds more and takes longer`],
-                        ]} />
+            <Section title="Search quality">
+                <div className={styles.quality}>
+                    <div className={styles.build_figure}>
+                        <strong>{(vector.recall * 100).toFixed(1)}%</strong>
+                        <span className={layouts.muted}>recall at 10, measured on 1,000 sampled queries</span>
                     </div>
-                </Section>
-                <Section title="Layers of the HNSW graph">
-                    <BarList aria-label="Nodes per layer" items={vector.layers.map((nodes, layer) => ({ label: `Layer ${layer}`, value: nodes }))} formatValue={formatCount} />
-                    <p className={styles.note}>Every layer holds about 1/{vector.m} of the nodes of the layer below, a search starts at the top.</p>
-                </Section>
-            </div>
+                    <ProgressBar value={vector.recall} label="Recall at 10" />
+                    <KeyValueList items={[['Latency', `${vector.latencyP50} ms median, ${vector.latencyP95} ms at p95`]]} />
+                </div>
+            </Section>
         );
     }
     if (sum(index.scans) === 0) {
@@ -217,8 +209,6 @@ function definitionItems(index: CatalogIndex): [string, React.ReactNode][] {
         ['Embedding', `${vector.model} of ${vector.source}`],
         ['Dimensions', String(vector.dimensions)],
         ['Distance', vector.metric],
-        ['Algorithm', `${vector.algorithm}, m ${vector.m}, ef_construction ${vector.efConstruction}`],
-        ['Quantization', vector.quantization],
     ];
 }
 

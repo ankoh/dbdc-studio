@@ -400,7 +400,7 @@ async function testCatalogIndexes(page, navigate) {
     await page.locator('[aria-label="Indexes"]').getByText('tickets_body_vec').click();
     await page.getByRole('heading', { name: 'tickets_body_vec', exact: true }).waitFor();
     await page.getByTestId('index-build').getByRole('progressbar').waitFor();
-    await page.getByRole('list', { name: 'Nodes per layer' }).waitFor();
+    await page.getByRole('progressbar', { name: 'Recall at 10' }).waitFor();
     await expectNoOverflow(page);
     await page.getByRole('button', { name: 'Open table' }).click();
     await page.getByRole('heading', { name: 'tickets', exact: true }).waitFor();

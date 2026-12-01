@@ -454,18 +454,11 @@ export interface VectorDetails {
     model: string;
     dimensions: number;
     metric: 'Cosine' | 'Inner product' | 'Euclidean';
-    algorithm: 'HNSW';
-    m: number;
-    efConstruction: number;
-    efSearch: number;
-    quantization: string;
     vectors: number;
     /// The share of the true 10 nearest neighbours that a search finds, measured on a sample
     recall: number;
     latencyP50: number;
     latencyP95: number;
-    /// The nodes per layer of the HNSW graph, layer 0 first
-    layers: number[];
 }
 
 export interface CatalogIndex {
@@ -600,10 +593,9 @@ export const INDEXES: CatalogIndex[] = [
         }),
         vector: {
             column: 'body_embedding', source: 'body', model: 'multilingual-e5-large', dimensions: 1024,
-            metric: 'Cosine', algorithm: 'HNSW', m: 16, efConstruction: 200, efSearch: 80, quantization: 'Scalar, int8',
+            metric: 'Cosine',
             vectors: Math.round(rowsOf('lakehouse.support.tickets') * 0.72),
             recall: 0.962, latencyP50: 4.1, latencyP95: 11.8,
-            layers: [1_000_000, 62_400, 3_900, 240, 15, 1].map(count => Math.round(count * rowsOf('lakehouse.support.tickets') * 0.72 / 1e6)),
         },
     },
     {
@@ -612,10 +604,9 @@ export const INDEXES: CatalogIndex[] = [
         }),
         vector: {
             column: 'description_embedding', source: 'description', model: 'all-mpnet-base-v2', dimensions: 768,
-            metric: 'Cosine', algorithm: 'HNSW', m: 24, efConstruction: 256, efSearch: 120, quantization: 'None, float32',
+            metric: 'Cosine',
             vectors: rowsOf('lakehouse.sales.products'),
             recall: 0.987, latencyP50: 1.6, latencyP95: 3.9,
-            layers: [1_000_000, 41_700, 1_740, 72, 3].map(count => Math.round(count * rowsOf('lakehouse.sales.products') / 1e6)),
         },
     },
 ];
@@ -638,6 +629,5 @@ export function indexDefinition(entry: CatalogIndex): string {
         return `CREATE INDEX ${entry.name}\n  ON ${entry.object}\n  USING keyword (${fields.join(', ')})\n  WITH (analyzer = 'english'${entry.keyword.synonyms > 0 ? ", synonyms = 'shop'" : ''});`;
     }
     const vector = entry.vector!;
-    const ops = vector.metric === 'Cosine' ? 'vector_cosine_ops' : vector.metric === 'Inner product' ? 'vector_ip_ops' : 'vector_l2_ops';
-    return `CREATE INDEX ${entry.name}\n  ON ${entry.object}\n  USING hnsw (${vector.column} ${ops})\n  WITH (m = ${vector.m}, ef_construction = ${vector.efConstruction});`;
+    return `CREATE INDEX ${entry.name}\n  ON ${entry.object}\n  USING vector (${vector.column})\n  WITH (distance = '${vector.metric.toLowerCase()}');`;
 }
