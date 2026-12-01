@@ -102,7 +102,8 @@ pre-authorized. Not built.
 ## What the Worker keeps
 
 Workers KV, binding `TOKENS`, every value encrypted with AES-GCM under a key from `TOKEN_SECRET` (HKDF), with the
-record name as additional data. See `src/store.ts`. Nothing is in Durable Objects.
+record name as additional data. See `src/store.ts`, the encryption is `kv.ts` of `packages/dbdc-studio-worker-common`,
+which the MCP server shares. Nothing is in Durable Objects.
 
 | Record | Holds | Lifetime |
 |--------|-------|----------|
