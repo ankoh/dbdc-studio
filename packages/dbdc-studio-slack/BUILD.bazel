@@ -21,6 +21,7 @@ typescript_bin.tsc_test(
     data = [
         ":typecheck_inputs",
         "//:node_modules/vitest",
+        "//packages/dbdc-studio-worker-common:srcs",
     ],
 )
 
@@ -36,6 +37,7 @@ vitest_bin.vitest_test(
     data = _SOURCES + [
         "vitest.config.mjs",
         "//:node_modules/vitest",
+        "//packages/dbdc-studio-worker-common:srcs",
     ],
 )
 

@@ -10,9 +10,10 @@
 //
 // Slack ignores the body of the answer to an event, the Worker answers at once and calls Slack in waitUntil.
 
-import { hmacSha256Hex, deriveKeys, pkcePair, randomToken, signValue, timingSafeEqual, verifyValue, type Keys } from './crypto.js';
-import { buildEntity, buildLinkUrl, DEFAULT_DATABASE, parseHostSuffixes, parseQueryLink, readOrigin, type QueryLink } from './link.js';
-import { renderPage } from './pages.js';
+import { hmacSha256Hex, deriveKeys, pkcePair, randomToken, signValue, timingSafeEqual, verifyValue, type Keys } from '../../dbdc-studio-worker-common/src/crypto.js';
+import { buildEntity, buildLinkUrl, DEFAULT_DATABASE, parseQueryLink, type QueryLink } from './link.js';
+import { parseHostSuffixes, readOrigin } from '../../dbdc-studio-worker-common/src/origin.js';
+import { renderPage } from '../../dbdc-studio-worker-common/src/pages.js';
 import {
     authorizationUrl,
     describeCoreToken,
@@ -22,7 +23,7 @@ import {
     SalesforceError,
     type CoreTokens,
     type DataCloudToken,
-} from './salesforce.js';
+} from '../../dbdc-studio-worker-common/src/salesforce.js';
 import { TokenStore, type KeyValueStore, type Viewer } from './store.js';
 
 export interface Env {
@@ -60,6 +61,8 @@ export interface Dependencies {
 }
 
 const SLACK_API = 'https://slack.com/api';
+/// The HKDF salt of the keys of this Worker, the stored tokens can't be read with another one
+const KEY_SALT = 'dbdc-studio-slack';
 /// Slack's limit for the age of a signed request
 const MAX_REQUEST_AGE_SECONDS = 5 * 60;
 /// The body of an event or a command is small, anything larger is not from Slack
@@ -98,7 +101,7 @@ export async function handleRequest(request: Request, env: Env, ctx: Context, de
     }
     let rt: Runtime;
     try {
-        const keys = await deriveKeys(env.TOKEN_SECRET ?? '');
+        const keys = await deriveKeys(env.TOKEN_SECRET ?? '', KEY_SALT);
         rt = { env, deps, keys, store: new TokenStore(env.TOKENS, keys), hostSuffixes: parseHostSuffixes(env.ORG_HOST_SUFFIXES ?? '') };
     } catch (e) {
         console.error(`misconfigured: ${message(e)}`);

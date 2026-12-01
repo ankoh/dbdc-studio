@@ -1,0 +1,32 @@
+load("@aspect_bazel_lib//lib:copy_to_bin.bzl", "copy_to_bin")
+load("@npm//:typescript/package_json.bzl", typescript_bin = "bin")
+load("//bazel:eslint.bzl", "eslint_test")
+
+# The modules that the Workers share: the login at a Salesforce org and the exchange for the Data Cloud JWT, the keys of
+# the tokens they store, the hosts they talk to and the pages of their logins. The Workers import them with relative
+# paths, Wrangler bundles them into each Worker. Their tests are the tests of the Workers.
+
+copy_to_bin(
+    name = "srcs",
+    srcs = glob(["src/**/*.ts"]),
+    visibility = ["//visibility:public"],
+)
+
+copy_to_bin(
+    name = "typecheck_inputs",
+    srcs = ["tsconfig.json"],
+)
+
+typescript_bin.tsc_test(
+    name = "tsc_typecheck_test",
+    size = "small",
+    args = ["--project", "tsconfig.json"],
+    chdir = "packages/dbdc-studio-worker-common",
+    data = [
+        ":srcs",
+        ":typecheck_inputs",
+    ],
+)
+
+# ESLint with the rules of the root eslint.config.mjs, see docs/agents/build_bazel_targets.md
+eslint_test()

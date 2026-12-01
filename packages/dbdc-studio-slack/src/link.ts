@@ -6,7 +6,8 @@
 // link, checks every parameter and writes it again in one order, the normalized link. The fragment of a posted link is
 // dropped, the Worker writes its own into the preview URL.
 
-import { base64UrlDecode, base64UrlEncode, sha256Hex } from './crypto.js';
+import { base64UrlDecode, base64UrlEncode, sha256Hex } from '../../dbdc-studio-worker-common/src/crypto.js';
+import { readOrigin } from '../../dbdc-studio-worker-common/src/origin.js';
 
 export interface QueryLink {
     /// The origin of the org, where the login starts, e.g. https://acme.my.salesforce.com
@@ -38,36 +39,6 @@ export const EXTERNAL_REF_TYPE = 'dbdc_query';
 export const EMBED_MIME_TYPE = 'application/vnd.slack-embed';
 export const PRODUCT_NAME = 'Database.com Studio';
 
-/// Is a host one of the allowed hosts: equal to one of the suffixes or below it
-export function isAllowedHost(host: string, suffixes: string[]): boolean {
-    const lower = host.toLowerCase();
-    return suffixes.some(suffix => {
-        const s = suffix.trim().toLowerCase().replace(/^\./, '');
-        return s.length > 0 && (lower === s || lower.endsWith(`.${s}`));
-    });
-}
-
-export function parseHostSuffixes(list: string): string[] {
-    return list
-        .split(',')
-        .map(s => s.trim())
-        .filter(s => s.length > 0);
-}
-
-/// An https origin on an allowed host, null otherwise
-export function readOrigin(value: string | null, hostSuffixes: string[]): string | null {
-    if (value === null) return null;
-    let url: URL;
-    try {
-        url = new URL(value.includes('://') ? value : `https://${value}`);
-    } catch {
-        return null;
-    }
-    if (url.protocol !== 'https:' || url.username !== '' || url.password !== '' || url.port !== '') return null;
-    if ((url.pathname !== '/' && url.pathname !== '') || url.search !== '' || url.hash !== '') return null;
-    if (!isAllowedHost(url.hostname, hostSuffixes)) return null;
-    return url.origin;
-}
 
 export function encodeSql(sql: string): string {
     return base64UrlEncode(new TextEncoder().encode(sql));

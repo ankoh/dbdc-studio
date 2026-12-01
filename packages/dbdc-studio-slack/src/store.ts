@@ -8,18 +8,11 @@
 //
 // <org> is a hash of the origin and the consumer key of the org.
 
-import { sha256Hex, seal, unseal, type Keys } from './crypto.js';
-import type { DataCloudToken } from './salesforce.js';
+import { sha256Hex, type Keys } from '../../dbdc-studio-worker-common/src/crypto.js';
+import { MIN_TTL_SECONDS, SealedStore, type KeyValueStore } from '../../dbdc-studio-worker-common/src/kv.js';
+import type { DataCloudToken } from '../../dbdc-studio-worker-common/src/salesforce.js';
 
-/// The part of Workers KV that the Worker uses
-export interface KeyValueStore {
-    get(key: string): Promise<string | null>;
-    put(key: string, value: string, options?: { expirationTtl?: number }): Promise<void>;
-    delete(key: string): Promise<void>;
-}
-
-/// The smallest expirationTtl of Workers KV
-const MIN_TTL_SECONDS = 60;
+export type { KeyValueStore };
 /// A Data Cloud JWT is cached until this long before it expires
 export const DATA_CLOUD_TOKEN_MARGIN_SECONDS = 5 * 60;
 export const LOGIN_TTL_SECONDS = 10 * 60;
@@ -62,19 +55,18 @@ async function orgId(ref: OrgRef): Promise<string> {
 }
 
 export class TokenStore {
-    constructor(
-        private readonly kv: KeyValueStore,
-        private readonly keys: Keys,
-    ) {}
+    private readonly sealed: SealedStore;
 
-    private async get<T>(record: string): Promise<T | null> {
-        const text = await this.kv.get(record);
-        return text === null ? null : unseal<T>(this.keys, record, text);
+    constructor(kv: KeyValueStore, keys: Keys) {
+        this.sealed = new SealedStore(kv, keys);
     }
 
-    private async put(record: string, value: unknown, ttl?: number): Promise<void> {
-        const options = ttl === undefined ? undefined : { expirationTtl: Math.max(MIN_TTL_SECONDS, Math.floor(ttl)) };
-        await this.kv.put(record, await seal(this.keys, record, value), options);
+    private get<T>(record: string): Promise<T | null> {
+        return this.sealed.get<T>(record);
+    }
+
+    private put(record: string, value: unknown, ttl?: number): Promise<void> {
+        return this.sealed.put(record, value, ttl);
     }
 
     private async connectionRecord(viewer: Viewer, ref: OrgRef, kind: 'conn' | 'dc'): Promise<string> {
@@ -92,8 +84,8 @@ export class TokenStore {
     }
 
     async deleteConnection(viewer: Viewer, ref: OrgRef): Promise<void> {
-        await this.kv.delete(await this.connectionRecord(viewer, ref, 'conn'));
-        await this.kv.delete(await this.connectionRecord(viewer, ref, 'dc'));
+        await this.sealed.delete(await this.connectionRecord(viewer, ref, 'conn'));
+        await this.sealed.delete(await this.connectionRecord(viewer, ref, 'dc'));
     }
 
     async getDataCloudToken(viewer: Viewer, ref: OrgRef, now: number): Promise<DataCloudToken | null> {
@@ -120,12 +112,9 @@ export class TokenStore {
         await this.put(`login:${nonce}`, login, LOGIN_TTL_SECONDS);
     }
 
-    /// Read a pending login and remove it. KV is eventually consistent, so a second read in another location may still
-    /// find it: the code of Salesforce is single-use and bound to the verifier, which keeps the exchange single-use.
-    async takeLogin(nonce: string): Promise<PendingLogin | null> {
-        const record = `login:${nonce}`;
-        const login = await this.get<PendingLogin>(record);
-        if (login !== null) await this.kv.delete(record);
-        return login;
+    /// Read a pending login and remove it, see SealedStore.take: the code of Salesforce is single-use and bound to the
+    /// verifier, which keeps the exchange single-use.
+    takeLogin(nonce: string): Promise<PendingLogin | null> {
+        return this.sealed.take<PendingLogin>(`login:${nonce}`);
     }
 }

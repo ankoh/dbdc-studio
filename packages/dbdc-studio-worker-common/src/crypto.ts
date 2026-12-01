@@ -1,5 +1,5 @@
-// The cryptography of the Worker: one secret (TOKEN_SECRET) gives two keys through HKDF, AES-GCM for the tokens it
-// stores and HMAC-SHA256 for the links it signs. PKCE for the logins it starts.
+// The cryptography of the Workers: one secret (TOKEN_SECRET) gives two keys through HKDF, AES-GCM for the tokens a Worker
+// stores and HMAC-SHA256 for the values it signs. PKCE for the logins it starts.
 
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
@@ -36,16 +36,19 @@ export interface Keys {
 
 const keyCache = new Map<string, Promise<Keys>>();
 
-export function deriveKeys(secret: string): Promise<Keys> {
+/// The keys of a secret. The salt names the Worker: the same secret gives each Worker keys of its own, and a Worker must
+/// keep its salt, or it can no longer read what it stored.
+export function deriveKeys(secret: string, salt: string): Promise<Keys> {
     if (secret.length < 32) return Promise.reject(new Error('TOKEN_SECRET must have at least 32 characters'));
-    let keys = keyCache.get(secret);
+    const cacheKey = `${salt}\n${secret}`;
+    let keys = keyCache.get(cacheKey);
     if (keys === undefined) {
         keys = (async () => {
             const base = await crypto.subtle.importKey('raw', encoder.encode(secret), 'HKDF', false, ['deriveKey']);
             const params = (info: string): HkdfParams => ({
                 name: 'HKDF',
                 hash: 'SHA-256',
-                salt: encoder.encode('dbdc-studio-slack'),
+                salt: encoder.encode(salt),
                 info: encoder.encode(info),
             });
             const seal = await crypto.subtle.deriveKey(params('seal'), base, { name: 'AES-GCM', length: 256 }, false, [
@@ -58,7 +61,7 @@ export function deriveKeys(secret: string): Promise<Keys> {
             ]);
             return { seal, sign };
         })();
-        keyCache.set(secret, keys);
+        keyCache.set(cacheKey, keys);
     }
     return keys;
 }

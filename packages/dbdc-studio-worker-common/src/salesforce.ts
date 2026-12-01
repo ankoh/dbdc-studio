@@ -2,7 +2,7 @@
 // exchange for the Data Cloud JWT, the steps of docs/design/oauth_salesforce.md of DashQL. The core token never leaves
 // the Worker, the embed gets the Data Cloud JWT only.
 
-import { readOrigin } from './link.js';
+import { readOrigin } from './origin.js';
 
 export type Fetch = typeof fetch;
 

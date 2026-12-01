@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { base64UrlEncode, hmacSha256Hex } from './crypto.js';
+import { base64UrlEncode, hmacSha256Hex } from '../../dbdc-studio-worker-common/src/crypto.js';
 import { buildLinkUrl, entityId, parseQueryLink } from './link.js';
 import { handleRequest, type Dependencies, type Env } from './worker.js';
 import type { KeyValueStore } from './store.js';
