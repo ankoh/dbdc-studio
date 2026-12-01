@@ -45,9 +45,9 @@ function publish(state: EmbedState) {
 
 const EMBED_QUERY_METADATA = {
     queryType: QueryType.USER_PROVIDED,
-    title: 'Slack Query',
+    title: 'Shared Query',
     description: null,
-    issuer: 'Database.com Studio for Slack',
+    issuer: 'Database.com Studio embed',
     userProvided: true,
 };
 
@@ -71,8 +71,8 @@ export function EmbedPage({ input }: { input: EmbedInput }) {
         publish({ phase: 'unauthorized' });
         body = (
             <MessageCard
-                title="Open this query in Slack"
-                text="The side panel of its card in Slack runs it with your Database.com login."
+                title="Open this query in Slack or ChatGPT"
+                text="The side panel of its card in Slack, or the Database.com Studio app in ChatGPT, runs it with your Database.com login."
             />
         );
     } else if (globalThis.crossOriginIsolated !== true) {
@@ -81,7 +81,7 @@ export function EmbedPage({ input }: { input: EmbedInput }) {
             <MessageCard
                 kind="error"
                 title="This client can't run the embedded Hyper"
-                text="Open the card in the Slack desktop app, Chrome or Edge."
+                text="Open it in the Slack desktop app, or in ChatGPT or Slack in Chrome or Edge."
             />
         );
     } else {
