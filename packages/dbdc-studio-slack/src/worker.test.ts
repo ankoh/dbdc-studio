@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { base64UrlEncode, hmacSha256Hex } from '../../dbdc-studio-worker-common/src/crypto.js';
 import { buildLinkUrl, entityId, parseQueryLink } from './link.js';
-import { handleRequest, type Dependencies, type Env } from './worker.js';
+import { handleRequest, typedSql, type Dependencies, type Env } from './worker.js';
 import type { KeyValueStore } from './store.js';
 
 const APP = 'https://dev.dbdc.studio';
@@ -382,6 +382,22 @@ describe('the worker', () => {
         const posted = (await (await h.send(await command({ text: SQL }))).json()) as { response_type: string; text: string };
         expect(posted.response_type).toBe('in_channel');
         expect(posted.text).toBe(LINK);
+    });
+
+    it('posts the SQL as it was typed, without the smart quotes and escapes of Slack', async () => {
+        const h = harness();
+        await h.send(await command({ text: `connect ${ORG} ${KEY} sales` }));
+        const typed = "select * from external(\u2018https://data.dashql.app/tpch-0.01/v1/lineitem.parquet\u2019) where l_quantity &lt; 5 limit 1000;";
+        const posted = (await (await h.send(await command({ text: typed }))).json()) as { text: string };
+        const link = parseQueryLink(posted.text, APP, SUFFIXES);
+        expect(link?.sql).toBe("select * from external('https://data.dashql.app/tpch-0.01/v1/lineitem.parquet') where l_quantity < 5 limit 1000;");
+    });
+
+    it('undoes smart punctuation and code formatting in the SQL of a command', () => {
+        expect(typedSql('select \u201Ca b\u201D from t \u2014 note')).toBe('select "a b" from t -- note');
+        expect(typedSql("`select 'x'`")).toBe("select 'x'");
+        expect(typedSql('```sql\nselect 1 &amp;&amp; 2\n```')).toBe('select 1 && 2');
+        expect(typedSql('&amp;lt;')).toBe('&lt;');
     });
 
     it('refuses a slash command for an org on another host', async () => {

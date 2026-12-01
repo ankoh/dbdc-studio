@@ -417,11 +417,36 @@ async function handleCommand(form: URLSearchParams, rt: Runtime): Promise<Respon
         const link = await connectUrl(rt, viewer, defaults, scope.join(' '));
         return ephemeral(`Log in with the scopes ${scope.join(' ')} on ${new URL(defaults.org).hostname}, nothing is stored: ${link}`);
     }
-    const url = buildLinkUrl(rt.env.APP_ORIGIN, { ...defaults, sql: text });
+    const sql = typedSql(text);
+    if (sql === '') {
+        return ephemeral(usage);
+    }
+    const url = buildLinkUrl(rt.env.APP_ORIGIN, { ...defaults, sql });
     if (parseQueryLink(url, rt.env.APP_ORIGIN, rt.hostSuffixes) === null) {
         return ephemeral('The query is too long for a link.');
     }
     return reply({ response_type: 'in_channel', text: url, unfurl_links: true });
+}
+
+/// The SQL of a slash command as it was typed. Slack escapes &, < and > in the text of a command (also without
+/// should_escape), and the composer replaces quotes and dashes as the OS likes (Smart Quotes of macOS, Smart
+/// Punctuation of iOS): ' becomes ‘ ’, " becomes “ ”, -- becomes —. Neither is SQL, so both are undone, also inside
+/// string literals, where a typographic quote would rarely be meant. A query wrapped in ` or ``` is unwrapped.
+export function typedSql(text: string): string {
+    let sql = text
+        .replace(/&lt;/g, '<')
+        .replace(/&gt;/g, '>')
+        .replace(/&amp;/g, '&')
+        .replace(/[\u2018\u2019\u201A\u201B\u2032]/g, "'")
+        .replace(/[\u201C\u201D\u201E\u201F\u2033]/g, '"')
+        .replace(/\u2014/g, '--')
+        .replace(/\u00A0/g, ' ')
+        .trim();
+    const fenced = /^```(?:sql\b)?([\s\S]*?)```$/i.exec(sql) ?? /^`([^`]*)`$/.exec(sql);
+    if (fenced !== null) {
+        sql = fenced[1].trim();
+    }
+    return sql;
 }
 
 // GET /connect?s=<signed claim>: start the login of a viewer at the org with PKCE

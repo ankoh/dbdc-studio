@@ -145,6 +145,9 @@ dev). The page test `dbcom_connection` copies the link of a script on the mock o
 - `/dbdc-dev <sql>`: posts the link of the query in the channel. Slack doesn't unfurl it: an app gets no `link_shared`
   for links in its own messages, and the answer of a slash command is one. Copy the link into a message of your own
   until the command posts the Work Object itself (`chat.postMessage` with `metadata.entities`, needs `chat:write`).
+  The SQL is taken as it was typed (`typedSql`): Slack escapes `&`, `<` and `>` in the text of a command, and the
+  composer turns `'` into `‘ ’`, `"` into `“ ”` and `--` into `—` (Smart Quotes of macOS, Smart Punctuation of iOS).
+  Both are undone, also inside string literals, and a query wrapped in `` ` `` or ```` ``` ```` is unwrapped.
 - `/dbdc-dev scopes <scope> …`: logs in with exactly these scopes and shows what the org granted (scopes, opaque or JWT
   token, refresh token) and whether the exchange works, also for a refreshed token. Stores nothing, shows no token.
 
