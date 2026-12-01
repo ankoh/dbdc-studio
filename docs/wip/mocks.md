@@ -102,14 +102,15 @@ Two parts as tabs, Objects and Indexes.
     A federated table links to its BYOL connection.
   - A **property graph** (SQL/PGQ, `lakehouse.sales.commerce_graph`) shows a diagram of its labels and edges, its
     vertex and edge tables, and starts a `GRAPH_TABLE` query in a workbook.
-- **Indexes** (`/catalog/indexes`): B-tree, keyword (full-text, BM25) and vector (HNSW) indexes.
+- **Indexes** (`/catalog/indexes`): lookup (by value, as the `KEY_VALUE_INDEX` of Snowflake), keyword (full-text,
+    BM25) and vector (HNSW) indexes. Their kind says what they serve, not how they are stored.
   - The list: stat tiles (building, behind their table, unused), the kind, table, columns, state, a sparkline of the
     scans of 14 days and the size; an index without a scan says "Unused", as `pg_stat_user_indexes` would tell.
   - The detail (`/catalog/indexes/:name`): state, entries, size, scans; the progress of a build or of the rows that
     wait; the definition with its `CREATE INDEX`; the scans per day. A keyword index adds its fields with their
     boosts and its top terms (as Elasticsearch shows an index), a vector index the embedding model, dimensions, distance,
     the recall at 10 and the latency, and the nodes per layer of its HNSW graph (as Pinecone shows an index). An
-    unused B-tree index says what it costs.
+    unused lookup index says what it costs.
 - **Phone**: the stores, a schema and an object one at a time, with a link back up above the title; the back of the
   browser goes up too. The facts of an object are two columns.
 - **To become real**: the catalog of the connection, the catalog of DashQL already loads it for the sidebar. The

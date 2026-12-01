@@ -1,4 +1,4 @@
-// The indexes of the catalog: B-tree indexes of the OLTP tables and the lakehouse, keyword indexes for full-text
+// The indexes of the catalog: lookup indexes of the OLTP tables and the lakehouse, keyword indexes for full-text
 // search and vector indexes for similarity search. The list shows what every index costs and whether it is used, as
 // pg_stat_user_indexes does; the detail of an index shows its build, its definition, and what its kind adds: the
 // fields and the top terms of a keyword index (as Elasticsearch shows an index), the embedding, the HNSW graph and
@@ -76,9 +76,9 @@ export function IndexListPage(): React.ReactElement {
         { key: 'size', header: 'Size', width: '80px', align: 'end', render: entry => formatBytes(entry.bytes) },
     ];
     return (
-        <IndexServicePage title="Catalog" description="The B-tree, keyword and vector indexes of the tables, what they cost and how much they are used">
+        <IndexServicePage title="Catalog" description="The lookup, keyword and vector indexes of the tables, what they cost and how much they are used">
             <StatTiles tiles={[
-                { label: 'Indexes', value: String(INDEXES.length), detail: `${count('btree')} B-tree, ${count('keyword')} keyword, ${count('vector')} vector` },
+                { label: 'Indexes', value: String(INDEXES.length), detail: `${count('lookup')} lookup, ${count('keyword')} keyword, ${count('vector')} vector` },
                 {
                     label: 'Building', value: String(building.length),
                     detail: building.map(entry => `${entry.name} at ${Math.round(entry.progress * 100)}%`).join(', ') || 'None',
@@ -93,7 +93,7 @@ export function IndexListPage(): React.ReactElement {
             ]} />
             <Toolbar>
                 <TextInput className={layouts.search} leadingVisual={SearchIcon} placeholder="Search indexes and tables" aria-label="Search the indexes" value={search} onChange={event => setSearch(event.target.value)} />
-                <Select<IndexKind | 'all'> label="Kind" value={kind} options={[['all', 'All'], ['btree', 'B-tree'], ['keyword', 'Keyword'], ['vector', 'Vector']]} onChange={setKind} />
+                <Select<IndexKind | 'all'> label="Kind" value={kind} options={[['all', 'All'], ['lookup', 'Lookup'], ['keyword', 'Keyword'], ['vector', 'Vector']]} onChange={setKind} />
             </Toolbar>
             <Section title={`${rows.length} indexes`} flush>
                 <ResponsiveTable
@@ -194,11 +194,10 @@ function definitionItems(index: CatalogIndex): [string, React.ReactNode][] {
         ['Table', index.object],
         ['Columns', index.columns.join(', ')],
     ];
-    if (index.btree != null) {
+    if (index.lookup != null) {
         return [
             ...common,
-            ['Unique', index.btree.primaryKey ? 'Yes, the primary key' : index.btree.unique ? 'Yes' : 'No'],
-            ['Depth', `${index.btree.depth} levels`],
+            ['Unique', index.lookup.primaryKey ? 'Yes, the primary key' : index.lookup.unique ? 'Yes' : 'No'],
             ['Created', formatDate(index.createdAt)],
         ];
     }
@@ -223,7 +222,7 @@ function definitionItems(index: CatalogIndex): [string, React.ReactNode][] {
     ];
 }
 
-const ENTRIES_LABEL: Record<IndexKind, string> = { btree: 'Entries', keyword: 'Documents', vector: 'Vectors' };
+const ENTRIES_LABEL: Record<IndexKind, string> = { lookup: 'Entries', keyword: 'Documents', vector: 'Vectors' };
 
 export function IndexDetailPage(props: { name: string }): React.ReactElement {
     const navigate = useNavigate();

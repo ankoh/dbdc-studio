@@ -1,5 +1,5 @@
 // The fake catalog: the analytical tables of the lakehouse, the OLTP tables of Serverless Postgres and the tables that
-// the lakes of BYOL federate, with their indexes (B-tree, keyword and vector) and a property graph. Identifiers are
+// the lakes of BYOL federate, with their indexes (lookup, keyword and vector) and a property graph. Identifiers are
 // lowercase, as Postgres folds them.
 import { DAY, HOUR, MOCK_NOW, USERS, between, formatDate, formatDateTime, pick, seededRandom } from '../mock_data.js';
 
@@ -419,10 +419,11 @@ export function previewRows(object: CatalogObject, count = 20): string[][] {
 // ---------------------------------------------------------------------------------------------------------------------
 // Indexes
 
-export type IndexKind = 'btree' | 'keyword' | 'vector';
+/// What an index serves, not how it is stored: lookups and ranges by value, full-text search, similarity search
+export type IndexKind = 'lookup' | 'keyword' | 'vector';
 
 export const INDEX_KIND_LABELS: Record<IndexKind, string> = {
-    btree: 'B-tree',
+    lookup: 'Lookup',
     keyword: 'Keyword',
     vector: 'Vector',
 };
@@ -430,10 +431,9 @@ export const INDEX_KIND_LABELS: Record<IndexKind, string> = {
 /// Ready: up to date with its table. Building: the first build runs. Behind: rows of the table wait for the index.
 export type IndexStatus = 'ready' | 'building' | 'behind';
 
-export interface BTreeDetails {
+export interface LookupDetails {
     unique: boolean;
     primaryKey: boolean;
-    depth: number;
 }
 
 export interface KeywordDetails {
@@ -484,7 +484,7 @@ export interface CatalogIndex {
     createdAt: number;
     /// The scans per day of the last 14 days, the oldest first
     scans: number[];
-    btree?: BTreeDetails;
+    lookup?: LookupDetails;
     keyword?: KeywordDetails;
     vector?: VectorDetails;
 }
@@ -532,23 +532,23 @@ function index(seed: number, name: string, kind: IndexKind, object: string, colu
     };
 }
 
-const btree = (seed: number, name: string, object: string, columns: string[], details: Partial<BTreeDetails>, perDay: number, ageDays = 200): CatalogIndex => ({
-    ...index(seed, name, 'btree', object, columns, { perDay, bytesPerEntry: 24 + columns.length * 8, ageDays }),
-    btree: { unique: details.unique ?? false, primaryKey: details.primaryKey ?? false, depth: details.depth ?? 3 },
+const lookup = (seed: number, name: string, object: string, columns: string[], details: Partial<LookupDetails>, perDay: number, ageDays = 200): CatalogIndex => ({
+    ...index(seed, name, 'lookup', object, columns, { perDay, bytesPerEntry: 24 + columns.length * 8, ageDays }),
+    lookup: { unique: details.unique ?? false, primaryKey: details.primaryKey ?? false },
 });
 
 export const INDEXES: CatalogIndex[] = [
-    btree(101, 'customers_pkey', 'shop_app.public.customers', ['customer_id'], { unique: true, primaryKey: true }, 410_000),
-    btree(102, 'customers_email_key', 'shop_app.public.customers', ['email'], { unique: true }, 52_000),
-    btree(103, 'carts_pkey', 'shop_app.public.carts', ['cart_id'], { unique: true, primaryKey: true, depth: 2 }, 180_000),
-    btree(104, 'carts_customer_id_idx', 'shop_app.public.carts', ['customer_id'], {}, 96_000),
-    btree(105, 'carts_created_at_idx', 'shop_app.public.carts', ['created_at'], { depth: 2 }, 0, 420),
-    btree(106, 'cart_items_pkey', 'shop_app.public.cart_items', ['cart_id', 'line'], { unique: true, primaryKey: true }, 240_000),
-    btree(107, 'payments_pkey', 'shop_app.public.payments', ['payment_id'], { unique: true, primaryKey: true }, 61_000),
-    btree(108, 'payments_order_id_idx', 'shop_app.public.payments', ['order_id'], {}, 33_000),
-    btree(109, 'sessions_token_key', 'shop_app.auth.sessions', ['token'], { unique: true, depth: 2 }, 1_200_000),
-    btree(110, 'sessions_expires_at_idx', 'shop_app.auth.sessions', ['expires_at'], { depth: 2 }, 1_400),
-    btree(111, 'orders_customer_idx', 'lakehouse.sales.orders', ['customer_id', 'ordered_at'], { depth: 4 }, 8_600, 90),
+    lookup(101, 'customers_pkey', 'shop_app.public.customers', ['customer_id'], { unique: true, primaryKey: true }, 410_000),
+    lookup(102, 'customers_email_key', 'shop_app.public.customers', ['email'], { unique: true }, 52_000),
+    lookup(103, 'carts_pkey', 'shop_app.public.carts', ['cart_id'], { unique: true, primaryKey: true }, 180_000),
+    lookup(104, 'carts_customer_id_idx', 'shop_app.public.carts', ['customer_id'], {}, 96_000),
+    lookup(105, 'carts_created_at_idx', 'shop_app.public.carts', ['created_at'], {}, 0, 420),
+    lookup(106, 'cart_items_pkey', 'shop_app.public.cart_items', ['cart_id', 'line'], { unique: true, primaryKey: true }, 240_000),
+    lookup(107, 'payments_pkey', 'shop_app.public.payments', ['payment_id'], { unique: true, primaryKey: true }, 61_000),
+    lookup(108, 'payments_order_id_idx', 'shop_app.public.payments', ['order_id'], {}, 33_000),
+    lookup(109, 'sessions_token_key', 'shop_app.auth.sessions', ['token'], { unique: true }, 1_200_000),
+    lookup(110, 'sessions_expires_at_idx', 'shop_app.auth.sessions', ['expires_at'], {}, 1_400),
+    lookup(111, 'orders_customer_idx', 'lakehouse.sales.orders', ['customer_id', 'ordered_at'], {}, 8_600, 90),
     {
         ...index(121, 'tickets_text_kw', 'keyword', 'lakehouse.support.tickets', ['subject', 'body'], {
             perDay: 21_000, bytesPerEntry: 380, status: 'behind', progress: 0.993, pendingRows: 12_480, ageDays: 60,
@@ -627,11 +627,11 @@ export function indexesOf(qualified: string): CatalogIndex[] {
 
 /// The statement that creates an index, as the index would be defined
 export function indexDefinition(entry: CatalogIndex): string {
-    if (entry.kind === 'btree') {
-        if (entry.btree?.primaryKey) {
+    if (entry.kind === 'lookup') {
+        if (entry.lookup?.primaryKey) {
             return `ALTER TABLE ${entry.object}\n  ADD CONSTRAINT ${entry.name} PRIMARY KEY (${entry.columns.join(', ')});`;
         }
-        return `CREATE ${entry.btree?.unique ? 'UNIQUE ' : ''}INDEX ${entry.name}\n  ON ${entry.object} (${entry.columns.join(', ')});`;
+        return `CREATE ${entry.lookup?.unique ? 'UNIQUE ' : ''}INDEX ${entry.name}\n  ON ${entry.object} (${entry.columns.join(', ')});`;
     }
     if (entry.kind === 'keyword' && entry.keyword != null) {
         const fields = entry.keyword.fields.map(field => field.boost === 1 ? field.column : `${field.column} WITH (boost = ${field.boost})`);
