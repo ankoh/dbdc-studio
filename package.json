@@ -8,8 +8,8 @@
     "dev": "ibazel run --output_base=$HOME/.cache/bazel/dbdc-studio-dev //packages/dbdc-studio-app:dev --"
   },
   "devDependencies": {
-    "@akohn/dashql": "0.0.20-latest.1118.ga424ca18f",
-    "@akohn/dashql-react": "0.0.20-latest.1118.ga424ca18f",
+    "@akohn/dashql": "0.0.20-latest.1254.g56986c2fd",
+    "@akohn/dashql-react": "0.0.20-latest.1254.g56986c2fd",
     "@bazel/ibazel": "^0.28.0",
     "@bufbuild/protobuf": "^2.17.0",
     "@codemirror/commands": "^6.11.1",

@@ -167,11 +167,11 @@ importers:
   .:
     devDependencies:
       '@akohn/dashql':
-        specifier: 0.0.20-latest.1118.ga424ca18f
-        version: 0.0.20-latest.1118.ga424ca18f(hyperdb-wasm@0.0.27502-dev.wasm.g45eb2f3d)(vega-lite@6.5.0(vega@6.4.0))
+        specifier: 0.0.20-latest.1254.g56986c2fd
+        version: 0.0.20-latest.1254.g56986c2fd(hyperdb-wasm@0.0.27502-dev.wasm.g45eb2f3d)(vega-lite@6.5.0(vega@6.4.0))
       '@akohn/dashql-react':
-        specifier: 0.0.20-latest.1118.ga424ca18f
-        version: 0.0.20-latest.1118.ga424ca18f(@akohn/dashql@0.0.20-latest.1118.ga424ca18f(hyperdb-wasm@0.0.27502-dev.wasm.g45eb2f3d)(vega-lite@6.5.0(vega@6.4.0)))(@types/react@19.3.3)(apache-arrow@21.2.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vega-embed@7.4.0(vega-lite@6.5.0(vega@6.4.0))(vega@6.4.0))(vega-interpreter@2.3.2)(vega-lite@6.5.0(vega@6.4.0))(vega@6.4.0)
+        specifier: 0.0.20-latest.1254.g56986c2fd
+        version: 0.0.20-latest.1254.g56986c2fd(@akohn/dashql@0.0.20-latest.1254.g56986c2fd(hyperdb-wasm@0.0.27502-dev.wasm.g45eb2f3d)(vega-lite@6.5.0(vega@6.4.0)))(@types/react@19.3.3)(apache-arrow@21.2.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vega-embed@7.4.0(vega-lite@6.5.0(vega@6.4.0))(vega@6.4.0))(vega-interpreter@2.3.2)(vega-lite@6.5.0(vega@6.4.0))(vega@6.4.0)
       '@bazel/ibazel':
         specifier: ^0.28.0
         version: 0.28.0
@@ -289,10 +289,10 @@ importers:
 
 packages:
 
-  '@akohn/dashql-react@0.0.20-latest.1118.ga424ca18f':
-    resolution: {integrity: sha512-/ezJ29daKF9b/mE2+1ADL1WxdhrGY1XVmYjkPURYClffCRm7L1uEWYC933JvRy7iNIDjx62TCFOclprhnkCucQ==}
+  '@akohn/dashql-react@0.0.20-latest.1254.g56986c2fd':
+    resolution: {integrity: sha512-+ithLRky575bsvzdCFbYMW5ORKw1S12scgXmF2GkEecDT7km2seuKXHpJ/Qowtu2OJrAlkznaRPA1lzIEWjoNQ==}
     peerDependencies:
-      '@akohn/dashql': 0.0.20-latest.1118.ga424ca18f
+      '@akohn/dashql': 0.0.20-latest.1254.g56986c2fd
       apache-arrow: ^21.2.0
       react: ^19.3.1
       react-dom: ^19.3.1
@@ -310,8 +310,8 @@ packages:
       vega-lite:
         optional: true
 
-  '@akohn/dashql@0.0.20-latest.1118.ga424ca18f':
-    resolution: {integrity: sha512-TJKNmYAb4ZxrPl17TzGtFcx5BMOwcLFkx7TfJuutSBMGvGLrT77XUev3Sn7VjgxR0nmrNcE1qvdHRqmOWhvTSQ==}
+  '@akohn/dashql@0.0.20-latest.1254.g56986c2fd':
+    resolution: {integrity: sha512-836dzUFJZvIj1KSVv9ls/8PpuA5wvGyUZqt19+D+4sRCELB3MULlrjpWtr0ALp/7k/a3jp1l39a5Hs451VpbYQ==}
     peerDependencies:
       hyperdb-wasm: 0.0.27499-dev.wasm.g2c696bfb
       vega-lite: ^6.5.0
@@ -1878,9 +1878,9 @@ packages:
 
 snapshots:
 
-  '@akohn/dashql-react@0.0.20-latest.1118.ga424ca18f(@akohn/dashql@0.0.20-latest.1118.ga424ca18f(hyperdb-wasm@0.0.27502-dev.wasm.g45eb2f3d)(vega-lite@6.5.0(vega@6.4.0)))(@types/react@19.3.3)(apache-arrow@21.2.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vega-embed@7.4.0(vega-lite@6.5.0(vega@6.4.0))(vega@6.4.0))(vega-interpreter@2.3.2)(vega-lite@6.5.0(vega@6.4.0))(vega@6.4.0)':
+  '@akohn/dashql-react@0.0.20-latest.1254.g56986c2fd(@akohn/dashql@0.0.20-latest.1254.g56986c2fd(hyperdb-wasm@0.0.27502-dev.wasm.g45eb2f3d)(vega-lite@6.5.0(vega@6.4.0)))(@types/react@19.3.3)(apache-arrow@21.2.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vega-embed@7.4.0(vega-lite@6.5.0(vega@6.4.0))(vega@6.4.0))(vega-interpreter@2.3.2)(vega-lite@6.5.0(vega@6.4.0))(vega@6.4.0)':
     dependencies:
-      '@akohn/dashql': 0.0.20-latest.1118.ga424ca18f(hyperdb-wasm@0.0.27502-dev.wasm.g45eb2f3d)(vega-lite@6.5.0(vega@6.4.0))
+      '@akohn/dashql': 0.0.20-latest.1254.g56986c2fd(hyperdb-wasm@0.0.27502-dev.wasm.g45eb2f3d)(vega-lite@6.5.0(vega@6.4.0))
       '@primer/behaviors': 1.11.0
       apache-arrow: 21.2.0
       d3: 7.9.2
@@ -1895,11 +1895,12 @@ snapshots:
     transitivePeerDependencies:
       - '@types/react'
 
-  '@akohn/dashql@0.0.20-latest.1118.ga424ca18f(hyperdb-wasm@0.0.27502-dev.wasm.g45eb2f3d)(vega-lite@6.5.0(vega@6.4.0))':
+  '@akohn/dashql@0.0.20-latest.1254.g56986c2fd(hyperdb-wasm@0.0.27502-dev.wasm.g45eb2f3d)(vega-lite@6.5.0(vega@6.4.0))':
     dependencies:
       '@bufbuild/protobuf': 2.17.0
       '@zip.js/zip.js': 2.25.0
       apache-arrow: 21.2.0
+      d3-format: 3.1.3
       flatbuffers: 25.9.23
       immutable: 5.2.1
     optionalDependencies:
